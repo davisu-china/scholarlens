@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from enum import IntEnum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -24,10 +24,10 @@ from core.ingest.schema import Provenance
 class Granularity(IntEnum):
     """四层索引。数值越小粒度越粗。"""
 
-    PAPER = 0      # L0 整篇：标题 + 摘要 + 结构化摘要
-    SECTION = 1    # L1 章节：章节摘要
-    CHUNK = 2      # L2 段落：~400 token，主要召回单元
-    ELEMENT = 3    # L3 元素：表格行 / 公式 / 图注
+    PAPER = 0  # L0 整篇：标题 + 摘要 + 结构化摘要
+    SECTION = 1  # L1 章节：章节摘要
+    CHUNK = 2  # L2 段落：~400 token，主要召回单元
+    ELEMENT = 3  # L3 元素：表格行 / 公式 / 图注
 
 
 class Chunk(BaseModel):
@@ -39,6 +39,7 @@ class Chunk(BaseModel):
 
     id: str
     paper_id: str
+    collection: str = ""  # 所属文献库，检索时按它过滤
     level: Granularity
     text: str
     context_prefix: str = ""
@@ -63,9 +64,9 @@ class Query(BaseModel):
 
     text: str
     intent: QueryIntent = "factoid"
-    filters: dict = Field(default_factory=dict)        # year / venue / collection / 权限
+    filters: dict[str, Any] = Field(default_factory=dict)  # year / venue / collection / 权限
     dense_vec: list[float] | None = None
-    sparse_vec: dict[int, float] | None = None         # term_id -> weight
+    sparse_vec: dict[int, float] | None = None  # term_id -> weight
     seed_papers: list[str] = Field(default_factory=list)
     top_k: int = 10
 
@@ -94,7 +95,7 @@ class Claim(BaseModel):
     eids: list[str] = Field(default_factory=list)
     supported: bool = False
     best_eid: str | None = None
-    span: Provenance | None = None       # 命中证据内最相似句子的位置，供前端精确高亮
+    span: Provenance | None = None  # 命中证据内最相似句子的位置，供前端精确高亮
 
 
 class VerifiedAnswer(BaseModel):

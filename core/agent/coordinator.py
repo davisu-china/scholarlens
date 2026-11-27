@@ -12,8 +12,9 @@ LangGraph 绑定见 graph.py —— 它把这里的步骤接成带 checkpoint / 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from typing import Any
 
 from core.agent.coverage import compute_coverage, token_overlap_covered
 from core.agent.schemas import InfoPoints, ResearchPlan
@@ -29,9 +30,9 @@ from core.verify.citation import CitationVerifier
 class TraceStep:
     """研究过程的一步，供前端 Trace 时间线展示。"""
 
-    kind: str                       # plan / research / reflect / write / verify
+    kind: str  # plan / research / reflect / write / verify
     detail: str
-    data: dict = field(default_factory=dict)
+    data: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -42,7 +43,7 @@ class ResearchResult:
     coverage: float
     rounds: int
     trace: list[TraceStep] = field(default_factory=list)
-    evidence: dict[str, Evidence] = field(default_factory=dict)   # eid -> 证据，供前端引用角标溯源
+    evidence: dict[str, Evidence] = field(default_factory=dict)  # eid -> 证据，供前端引用角标溯源
 
 
 class ResearchCoordinator:
@@ -73,17 +74,23 @@ class ResearchCoordinator:
         )
         return [item.text for item in plan.subquestions]
 
-    async def _research(self, queries: list[str], filters: dict | None = None) -> list[Evidence]:
+    async def _research(
+        self, queries: list[str], filters: dict[str, Any] | None = None
+    ) -> list[Evidence]:
         """对一批（子）问题检索，合并去重证据。"""
         collected: dict[str, Evidence] = {}
         for q in queries:
             intent = classify_rule(q)
-            hits = await self._retriever.retrieve(Query(text=q, intent=intent, filters=filters or {}))
+            hits = await self._retriever.retrieve(
+                Query(text=q, intent=intent, filters=filters or {})
+            )
             for ev in hits:
                 collected.setdefault(ev.id, ev)
         return list(collected.values())
 
-    async def _reflect(self, subquestions: list[str], evidence: list[Evidence]) -> tuple[float, list[str]]:
+    async def _reflect(
+        self, subquestions: list[str], evidence: list[Evidence]
+    ) -> tuple[float, list[str]]:
         """算总覆盖度，返回 (coverage, 未覆盖信息点→补充查询)。"""
         ev_texts = [e.text for e in evidence]
         all_points: list[str] = []
@@ -99,14 +106,22 @@ class ResearchCoordinator:
         return overall.coverage, missing
 
     async def run(
-        self, question: str, *, approved_plan: list[str] | None = None, model: str | None = None,
-        filters: dict | None = None,
+        self,
+        question: str,
+        *,
+        approved_plan: list[str] | None = None,
+        model: str | None = None,
+        filters: dict[str, Any] | None = None,
     ) -> ResearchResult:
         """model：用户选择的强模型 id（覆盖 plan/write）；反思/改写仍用小模型。"""
         trace: list[TraceStep] = []
 
         subquestions = approved_plan or await self.plan(question, model=model)
-        trace.append(TraceStep("plan", f"拆解为 {len(subquestions)} 个子问题", {"subquestions": subquestions}))
+        trace.append(
+            TraceStep(
+                "plan", f"拆解为 {len(subquestions)} 个子问题", {"subquestions": subquestions}
+            )
+        )
 
         evidence: dict[str, Evidence] = {}
         coverage = 0.0
@@ -118,11 +133,20 @@ class ResearchCoordinator:
             new_ev = await self._research(queries, filters)
             for ev in new_ev:
                 evidence.setdefault(ev.id, ev)
-            trace.append(TraceStep("research", f"第 {rounds} 轮召回 {len(new_ev)} 条证据",
-                                   {"round": rounds, "n": len(new_ev)}))
+            trace.append(
+                TraceStep(
+                    "research",
+                    f"第 {rounds} 轮召回 {len(new_ev)} 条证据",
+                    {"round": rounds, "n": len(new_ev)},
+                )
+            )
 
             coverage, missing = await self._reflect(subquestions, list(evidence.values()))
-            trace.append(TraceStep("reflect", f"覆盖度 {coverage:.0%}", {"coverage": coverage, "missing": missing}))
+            trace.append(
+                TraceStep(
+                    "reflect", f"覆盖度 {coverage:.0%}", {"coverage": coverage, "missing": missing}
+                )
+            )
 
             if coverage >= self._coverage_target or not missing:
                 break
@@ -139,16 +163,26 @@ class ResearchCoordinator:
         trace.append(TraceStep("write", "生成综述草稿", {"chars": len(draft)}))
 
         verified = await self._verifier.verify(draft, evidence_map)
-        trace.append(TraceStep("verify", f"可信度 {verified.trust:.0%}",
-                               {"trust": verified.trust, "n_claims": len(verified.claims)}))
+        trace.append(
+            TraceStep(
+                "verify",
+                f"可信度 {verified.trust:.0%}",
+                {"trust": verified.trust, "n_claims": len(verified.claims)},
+            )
+        )
 
         return ResearchResult(
-            question=question, plan=subquestions, answer=verified,
-            coverage=coverage, rounds=rounds, trace=trace, evidence=evidence_map,
+            question=question,
+            plan=subquestions,
+            answer=verified,
+            coverage=coverage,
+            rounds=rounds,
+            trace=trace,
+            evidence=evidence_map,
         )
 
 
-def enumerate_evidence(evidence: list[Evidence]):
+def enumerate_evidence(evidence: list[Evidence]) -> Iterator[tuple[str, Evidence]]:
     """给证据分配稳定的短 id（e0, e1, ...）并重写 Evidence.id，供 [eid] 引用。"""
     for i, ev in enumerate(evidence):
         eid = f"e{i}"

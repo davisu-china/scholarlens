@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from core.qa import QAService
 from eval.dataset import EvalExample
@@ -19,12 +19,12 @@ class AblationConfig:
     """一个消融配置。布尔开关对应检索/生成链路里的各组件。"""
 
     name: str
-    layout_parse: bool = False      # MinerU 版面解析（否则 PyPDF + 固定切分）
+    layout_parse: bool = False  # MinerU 版面解析（否则 PyPDF + 固定切分）
     contextual_chunk: bool = False  # Contextual Chunking
-    hybrid: bool = False            # Dense+Sparse + RRF（否则仅 Dense）
-    rerank: bool = False            # Cross-Encoder 重排（微调版）
-    verify: bool = False            # NLI 引用校验 + 重写
-    agent: bool = False             # 深度研究 Agent（仅多跳/综述题）
+    hybrid: bool = False  # Dense+Sparse + RRF（否则仅 Dense）
+    rerank: bool = False  # Cross-Encoder 重排（微调版）
+    verify: bool = False  # NLI 引用校验 + 重写
+    agent: bool = False  # 深度研究 Agent（仅多跳/综述题）
 
 
 # B0 → +6，与 PRD 表格一一对应
@@ -34,8 +34,18 @@ ABLATION_MATRIX: list[AblationConfig] = [
     AblationConfig("+2 Contextual", layout_parse=True, contextual_chunk=True),
     AblationConfig("+3 Hybrid+RRF", layout_parse=True, contextual_chunk=True, hybrid=True),
     AblationConfig("+4 Rerank", layout_parse=True, contextual_chunk=True, hybrid=True, rerank=True),
-    AblationConfig("+5 Verify", layout_parse=True, contextual_chunk=True, hybrid=True, rerank=True, verify=True),
-    AblationConfig("+6 Agent", layout_parse=True, contextual_chunk=True, hybrid=True, rerank=True, verify=True, agent=True),
+    AblationConfig(
+        "+5 Verify", layout_parse=True, contextual_chunk=True, hybrid=True, rerank=True, verify=True
+    ),
+    AblationConfig(
+        "+6 Agent",
+        layout_parse=True,
+        contextual_chunk=True,
+        hybrid=True,
+        rerank=True,
+        verify=True,
+        agent=True,
+    ),
 ]
 
 

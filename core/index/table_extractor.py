@@ -65,7 +65,9 @@ class TableExtractor:
                     dataset=r.dataset,
                     metric=r.metric,
                     value=r.value,
-                    source=Provenance(paper_id=paper.paper_id, block_id=table.id, bboxes=table.bboxes),
+                    source=Provenance(
+                        paper_id=paper.paper_id, block_id=table.id, bboxes=table.bboxes
+                    ),
                 )
             )
         return out

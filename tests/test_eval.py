@@ -1,4 +1,3 @@
-import pytest
 import pytest_asyncio
 
 from core.adapters.fakes import FakeLLM
@@ -43,8 +42,12 @@ async def qa(paper):
 async def test_run_suite_computes_metrics(qa):
     svc = qa
     examples = [
-        EvalExample(qid="1", question="yarn perplexity at 128k",
-                    gold_answer="YaRN reaches lower perplexity at 128K", answerable=True),
+        EvalExample(
+            qid="1",
+            question="yarn perplexity at 128k",
+            gold_answer="YaRN reaches lower perplexity at 128K",
+            answerable=True,
+        ),
         EvalExample(qid="2", question="totally unrelated unindexed topic xyzzy", answerable=False),
     ]
     report = await run_suite(svc, examples, suite="unit")

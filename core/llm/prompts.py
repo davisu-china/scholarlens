@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 # ---- 深度研究 Agent ----
 
 PLAN_PROMPT = """你是学术研究助手。把下面的研究问题拆解成 2-5 个有逻辑顺序的子问题，
@@ -57,7 +59,7 @@ TABLE_EXTRACT_PROMPT = """从下面的实验结果表格中抽取所有 (方法,
 {html}"""
 
 
-def format_evidence(evidence: dict) -> str:
+def format_evidence(evidence: dict[str, Any]) -> str:
     """把 {eid: Evidence} 渲染成给 LLM 的证据块。"""
     lines = []
     for eid, ev in evidence.items():

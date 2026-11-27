@@ -1,5 +1,3 @@
-import pytest
-
 from core.adapters.fakes import FakeLLM, FakeNLI
 from core.domain import Evidence
 from core.ingest.schema import Provenance

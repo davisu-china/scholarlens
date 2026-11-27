@@ -24,6 +24,14 @@ STAGE_LATENCY = Histogram(
     "scholarlens_pipeline_stage_duration_seconds", "流水线阶段时延", ["stage"]
 )
 
+RETRIEVAL_PATH_ERRORS = Counter(
+    "scholarlens_retrieval_path_errors_total", "检索路径失败次数", ["path"]
+)
+
+
+def record_retrieval_path_error(path: str) -> None:
+    RETRIEVAL_PATH_ERRORS.labels(path=path).inc()
+
 
 def record_llm(model: str, input_tokens: int, output_tokens: int, cost_cny: float) -> None:
     LLM_CALLS.labels(model=model).inc()

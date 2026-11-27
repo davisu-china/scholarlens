@@ -8,8 +8,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from apps.api.routers import eval as eval_router
 from apps.api.routers import auth, billing, ingest, models, papers, query, research
+from apps.api.routers import eval as eval_router
 
 app = FastAPI(title="ScholarLens API", version="0.1.0")
 
@@ -24,6 +24,7 @@ async def _startup() -> None:
         from core.db.engine import create_all, get_engine
 
         await create_all(get_engine())  # 幂等建表
+
 
 app.add_middleware(
     CORSMiddleware,

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from core.domain import Query, QueryIntent
 from core.ports import LLMClient
@@ -55,5 +56,5 @@ class QueryRouter:
         intent = classify_rule(text)
         return intent
 
-    def to_query(self, text: str, intent: QueryIntent, **kwargs) -> Query:
+    def to_query(self, text: str, intent: QueryIntent, **kwargs: Any) -> Query:
         return Query(text=text, intent=intent, **kwargs)

@@ -1,5 +1,5 @@
 """Prometheus 指标 + /metrics 端点 + 阶段 span 时延记录。"""
-import pytest
+
 from fastapi.testclient import TestClient
 
 from apps.api.deps import get_billing
@@ -28,15 +28,17 @@ def test_metrics_endpoint_exposes_prometheus_text():
 
 async def test_span_records_stage_latency_even_without_langfuse():
     from core.obs import langfuse as obs
+
     obs._enabled = False  # Langfuse 未启用
     before = metrics.STAGE_LATENCY.labels(stage="retrieve")._sum.get()
     with obs.span("retrieve", "q") as sink:
-        sink(metadata={"x": 1})   # no-op，但时延仍会记
+        sink(metadata={"x": 1})  # no-op，但时延仍会记
     assert metrics.STAGE_LATENCY.labels(stage="retrieve")._sum.get() > before
 
 
 async def test_span_noop_when_disabled_does_not_raise():
     from core.obs import langfuse as obs
+
     obs._enabled = False
     with obs.span("anything") as sink:
         sink(output="x", metadata={"k": "v"})  # 不应抛异常

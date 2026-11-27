@@ -1,5 +1,7 @@
 """论文登记、collection 分组、PDF 存取。"""
+
 import io
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,15 +15,19 @@ def client(paper):
     c = get_container()
     # 装一个假 parser，让 /ingest 能解析任意上传
     from core.adapters.fakes import FakeParser
+
     c.parser = FakeParser(paper)
     return TestClient(app)
 
 
 def _pdf_upload(client, auth, collection="long-context"):
     h = auth(client, "pu")
-    return client.post("/ingest/upload",
-                       files={"files": ("paper.pdf", io.BytesIO(b"%PDF-fake"), "application/pdf")},
-                       data={"collection": collection}, headers=h), h
+    return client.post(
+        "/ingest/upload",
+        files={"files": ("paper.pdf", io.BytesIO(b"%PDF-fake"), "application/pdf")},
+        data={"collection": collection},
+        headers=h,
+    ), h
 
 
 def test_ingest_registers_paper_and_collection(client, auth):

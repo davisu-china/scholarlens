@@ -12,6 +12,8 @@ httpx 延迟导入；transport 可注入 MockTransport 便于测试。
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.adapters.bm25_sparse import LexicalSparseEncoder
 from core.config import settings
 from core.domain import Evidence
@@ -24,7 +26,7 @@ class SiliconFlowEmbedder:
         *,
         base_url: str | None = None,
         model: str | None = None,
-        transport=None,
+        transport: Any = None,
     ) -> None:
         self._key = api_key or settings.siliconflow_api_key
         self._base = (base_url or settings.siliconflow_api_base).rstrip("/")
@@ -59,7 +61,7 @@ class SiliconFlowReranker:
         *,
         base_url: str | None = None,
         model: str | None = None,
-        transport=None,
+        transport: Any = None,
     ) -> None:
         self._key = api_key or settings.siliconflow_api_key
         self._base = (base_url or settings.siliconflow_api_base).rstrip("/")

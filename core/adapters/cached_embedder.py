@@ -19,7 +19,14 @@ def _key(model: str, text: str) -> str:
 
 
 class CachedEmbedder:
-    def __init__(self, inner: Embedder, cache: Cache, *, model_tag: str = "bge-m3", ttl_seconds: int | None = None) -> None:
+    def __init__(
+        self,
+        inner: Embedder,
+        cache: Cache,
+        *,
+        model_tag: str = "bge-m3",
+        ttl_seconds: int | None = None,
+    ) -> None:
         self._inner = inner
         self._cache = cache
         self._tag = model_tag

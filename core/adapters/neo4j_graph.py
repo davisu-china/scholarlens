@@ -5,17 +5,21 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.config import settings
 
 
 class Neo4jGraphStore:
-    def __init__(self, uri: str | None = None, user: str | None = None, password: str | None = None) -> None:
+    def __init__(
+        self, uri: str | None = None, user: str | None = None, password: str | None = None
+    ) -> None:
         self._uri = uri or settings.neo4j_uri
         self._user = user or settings.neo4j_user
         self._password = password or settings.neo4j_password
-        self._driver = None
+        self._driver: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._driver is None:
             from neo4j import AsyncGraphDatabase
 
@@ -30,7 +34,8 @@ class Neo4jGraphStore:
         async with self._ensure().session() as s:
             await s.run(
                 "MERGE (a:Paper {id: $src}) MERGE (b:Paper {id: $dst}) MERGE (a)-[:CITES]->(b)",
-                src=src_paper_id, dst=dst_paper_id,
+                src=src_paper_id,
+                dst=dst_paper_id,
             )
 
     async def expand(self, seed_papers: list[str], hops: int) -> list[str]:

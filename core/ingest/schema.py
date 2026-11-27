@@ -32,8 +32,8 @@ class BBox(BaseModel):
 class Reference(BaseModel):
     """一条参考文献，已尽量对齐到 Semantic Scholar paperId。"""
 
-    key: str                       # 文内引用 key，如 "chen2023pi"
-    raw: str                       # 原始引文字符串
+    key: str  # 文内引用 key，如 "chen2023pi"
+    raw: str  # 原始引文字符串
     title: str | None = None
     year: int | None = None
     s2_paper_id: str | None = None  # 对齐后的 Semantic Scholar id（可能为空）
@@ -44,17 +44,17 @@ class Block(BaseModel):
 
     id: str
     type: BlockType
-    content: str                       # 文本 / LaTeX / HTML 表格 / VLM 图像描述
-    bboxes: list[BBox]                 # 跨页元素有多个 bbox
+    content: str  # 文本 / LaTeX / HTML 表格 / VLM 图像描述
+    bboxes: list[BBox]  # 跨页元素有多个 bbox
     section_path: list[str] = Field(default_factory=list)  # ["3 Method", "3.2 ..."]
-    refs: list[str] = Field(default_factory=list)          # 块内引用的参考文献 key
-    caption: str | None = None         # 表格 / 图的标题
+    refs: list[str] = Field(default_factory=list)  # 块内引用的参考文献 key
+    caption: str | None = None  # 表格 / 图的标题
 
 
 class PaperIR(BaseModel):
     """一篇论文的完整中间表示。"""
 
-    paper_id: str                      # 内部 id（SHA-256 前缀）
+    paper_id: str  # 内部 id（SHA-256 前缀）
     title: str
     authors: list[str] = Field(default_factory=list)
     year: int | None = None

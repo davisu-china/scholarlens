@@ -1,5 +1,6 @@
 """Postgres 存储的 SQL 逻辑：用 SQLite(aiosqlite) 真实跑，验证可移植查询。"""
-from datetime import datetime, timedelta, timezone
+
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -32,13 +33,13 @@ async def test_subscription_upsert(engine):
     assert await subs.get_plan_id("u1") is None
     await subs.set_plan_id("u1", "free")
     assert await subs.get_plan_id("u1") == "free"
-    await subs.set_plan_id("u1", "pro")           # 覆盖
+    await subs.set_plan_id("u1", "pro")  # 覆盖
     assert await subs.get_plan_id("u1") == "pro"
 
 
 async def test_usage_count_and_summary(engine):
     usage = SqlUsageStore(engine)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     await usage.record("u1", "query", model_id="deepseek", cost_cny=0.01)
     await usage.record("u1", "query", model_id="opus", cost_cny=0.5)
     await usage.record("u1", "research")
@@ -68,16 +69,18 @@ async def test_order_lifecycle(engine):
 
 
 def test_build_stores_switch(monkeypatch, tmp_path):
-    from core.config import settings
     import apps.api.deps as deps
-    from core.db.stores import SqlSubscriptionStore
     from core.billing.store import InMemorySubscriptionStore
+    from core.config import settings
+    from core.db.stores import SqlSubscriptionStore
+
     monkeypatch.setattr(settings, "use_db", False)
     subs, usage, users, orders = deps._build_stores()
     assert isinstance(subs, InMemorySubscriptionStore)
     monkeypatch.setattr(settings, "use_db", True)
     monkeypatch.setattr(settings, "database_url", f"sqlite+aiosqlite:///{tmp_path}/s.db")
     import core.db.engine as e
+
     e._engine = None  # 重置单例，避免复用别的 URL
     subs2, *_ = deps._build_stores()
     assert isinstance(subs2, SqlSubscriptionStore)

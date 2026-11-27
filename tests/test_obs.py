@@ -1,4 +1,5 @@
 """Langfuse 可观测：启用开关、generation span 的 no-op 与回填、trace 元数据。"""
+
 import pytest
 
 from core.obs import langfuse as obs
@@ -17,6 +18,7 @@ def _reset():
 
 def test_disabled_without_keys(monkeypatch):
     from core.config import settings
+
     monkeypatch.setattr(settings, "langfuse_public_key", None)
     monkeypatch.setattr(settings, "langfuse_secret_key", None)
     assert obs.setup_langfuse() is False
@@ -26,7 +28,7 @@ def test_disabled_without_keys(monkeypatch):
 def test_generation_is_noop_when_disabled():
     # 未启用：yield 一个可调用的 no-op sink，不抛异常
     with obs.generation("qa", "deepseek-chat", "hi") as sink:
-        sink("output", 10, 5)   # 不应报错
+        sink("output", 10, 5)  # 不应报错
     assert obs.client() is None
 
 
@@ -40,18 +42,29 @@ def test_trace_metadata_from_context():
 
 
 class _FakeGen:
-    def __init__(self): self.updates = []
-    def update(self, **kw): self.updates.append(kw)
+    def __init__(self):
+        self.updates = []
+
+    def update(self, **kw):
+        self.updates.append(kw)
 
 
 class _FakeCM:
-    def __init__(self, gen): self._gen = gen
-    def __enter__(self): return self._gen
-    def __exit__(self, *a): return False
+    def __init__(self, gen):
+        self._gen = gen
+
+    def __enter__(self):
+        return self._gen
+
+    def __exit__(self, *a):
+        return False
 
 
 class _FakeClient:
-    def __init__(self): self.gen = _FakeGen(); self.started = []
+    def __init__(self):
+        self.gen = _FakeGen()
+        self.started = []
+
     def start_as_current_observation(self, **kw):
         self.started.append(kw)
         return _FakeCM(self.gen)
@@ -79,7 +92,9 @@ def test_generation_records_output_and_usage_when_enabled():
 
 def test_generation_degrades_if_span_creation_fails():
     class Boom:
-        def start_as_current_observation(self, **kw): raise RuntimeError("x")
+        def start_as_current_observation(self, **kw):
+            raise RuntimeError("x")
+
     obs._enabled = True
     obs._client = Boom()
     # 建 span 失败也不能影响主流程

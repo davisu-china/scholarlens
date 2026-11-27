@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from jose import JWTError, jwt
 
@@ -13,12 +14,18 @@ class AuthError(Exception):
     pass
 
 
-def create_token(user_id: str, *, expires_hours: int = 24, extra: dict | None = None) -> str:
-    now = datetime.now(timezone.utc)
-    payload = {"sub": user_id, "iat": now, "exp": now + timedelta(hours=expires_hours)}
+def create_token(
+    user_id: str, *, expires_hours: int = 24, extra: dict[str, Any] | None = None
+) -> str:
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": user_id,
+        "iat": now,
+        "exp": now + timedelta(hours=expires_hours),
+    }
     if extra:
         payload.update(extra)
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return str(jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm))
 
 
 def decode_token(token: str) -> str:
@@ -30,4 +37,4 @@ def decode_token(token: str) -> str:
     sub = claims.get("sub")
     if not sub:
         raise AuthError("token 缺少 sub")
-    return sub
+    return str(sub)

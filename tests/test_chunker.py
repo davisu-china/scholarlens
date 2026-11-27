@@ -1,5 +1,3 @@
-import pytest
-
 from core.adapters.fakes import FakeLLM
 from core.domain import Granularity
 from core.index.chunker import MultiGranularityChunker, estimate_tokens

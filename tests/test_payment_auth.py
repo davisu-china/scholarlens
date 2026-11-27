@@ -1,4 +1,5 @@
 """支付回调验签 + 认证（JWT）。"""
+
 import pytest
 
 from core.auth.jwt import AuthError, create_token, decode_token
@@ -7,8 +8,8 @@ from core.billing.orders import InMemoryOrderStore
 from core.billing.payment import PaymentError, PaymentService, sign_payload
 from core.billing.store import InMemorySubscriptionStore
 
-
 # ---- JWT ----
+
 
 def test_jwt_roundtrip():
     tok = create_token("u123")
@@ -22,6 +23,7 @@ def test_jwt_tampered_rejected():
 
 # ---- 用户 ----
 
+
 async def test_register_login_wrong_password():
     us = InMemoryUserStore()
     uid = await us.register("alice", "secret")
@@ -33,6 +35,7 @@ async def test_register_login_wrong_password():
 
 
 # ---- 支付 ----
+
 
 async def test_payment_flow_upgrades_plan():
     orders, subs = InMemoryOrderStore(), InMemorySubscriptionStore()
@@ -62,8 +65,10 @@ async def test_checkout_free_plan_rejected():
 
 # ---- token 成本计量 ----
 
+
 def test_usage_accumulator_cost():
     from core.llm import usage
+
     acc = usage.start()
     usage.record("claude-opus-5-5", 1000, 500)
     usage.record("deepseek-chat", 2000, 1000)

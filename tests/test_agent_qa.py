@@ -1,9 +1,9 @@
 """端到端：用 fakes 把 索引 → 问答 / 深度研究 跑通。"""
-import pytest
+
 import pytest_asyncio
 
 from core.adapters.fakes import FakeLLM
-from core.agent.schemas import InfoPoints, ResearchPlan, PlanItem
+from core.agent.schemas import InfoPoints, PlanItem, ResearchPlan
 from core.container import build_container
 
 

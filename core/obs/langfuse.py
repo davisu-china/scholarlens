@@ -15,22 +15,26 @@ import contextlib
 import contextvars
 import os
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from typing import Any
 
 from core.config import settings
 
 _enabled = False
-_client = None
+_client: Any = None
 
 
 @dataclass
 class ObsContext:
     user_id: str | None = None
-    feature: str | None = None       # qa / research / plan / verify ...
+    feature: str | None = None  # qa / research / plan / verify ...
     session_id: str | None = None
 
 
-_current: contextvars.ContextVar[ObsContext | None] = contextvars.ContextVar("obs_ctx", default=None)
+_current: contextvars.ContextVar[ObsContext | None] = contextvars.ContextVar(
+    "obs_ctx", default=None
+)
 
 
 def setup_langfuse() -> bool:
@@ -57,11 +61,13 @@ def is_enabled() -> bool:
     return _enabled
 
 
-def client():
+def client() -> Any:
     return _client
 
 
-def set_context(user_id: str | None = None, feature: str | None = None, session_id: str | None = None) -> None:
+def set_context(
+    user_id: str | None = None, feature: str | None = None, session_id: str | None = None
+) -> None:
     _current.set(ObsContext(user_id=user_id, feature=feature, session_id=session_id))
 
 
@@ -70,7 +76,7 @@ def _context() -> ObsContext:
 
 
 @contextlib.contextmanager
-def generation(name: str, model: str, input_payload):
+def generation(name: str, model: str, input_payload: Any) -> Iterator[Callable[..., None]]:
     """把一次 LLM 调用包成 Langfuse generation span。
 
     yield 一个 sink：sink(output, input_tokens, output_tokens) 在调用完成后回填结果。
@@ -89,7 +95,8 @@ def generation(name: str, model: str, input_payload):
         return
     # 到这里 span 已建好：只 yield 一次，body 的异常照常传播（span 会记录并关闭）
     with cm as gen:
-        def _sink(output, input_tokens: int = 0, output_tokens: int = 0) -> None:
+
+        def _sink(output: Any, input_tokens: int = 0, output_tokens: int = 0) -> None:
             with contextlib.suppress(Exception):
                 gen.update(
                     output=output,
@@ -97,11 +104,12 @@ def generation(name: str, model: str, input_payload):
                     usage_details={"input": input_tokens, "output": output_tokens},
                     metadata=_trace_metadata(ctx),
                 )
+
         yield _sink
 
 
 @contextlib.contextmanager
-def span(name: str, input_payload=None):
+def span(name: str, input_payload: Any = None) -> Iterator[Callable[..., None]]:
     """把一个非 LLM 阶段（检索 / 重排 / 校验 …）包成 Langfuse span。
 
     借 OTEL 的当前上下文自动嵌套在外层 span 之下，形成完整的 trace 树。
@@ -113,23 +121,28 @@ def span(name: str, input_payload=None):
             yield lambda **_k: None
             return
         try:
-            cm = _client.start_as_current_observation(as_type="span", name=name, input=input_payload)
+            cm = _client.start_as_current_observation(
+                as_type="span", name=name, input=input_payload
+            )
         except Exception:
             yield lambda **_k: None
             return
         with cm as sp:
-            def _sink(**fields) -> None:
+
+            def _sink(**fields: Any) -> None:
                 with contextlib.suppress(Exception):
                     sp.update(**fields)
+
             yield _sink
     finally:
         with contextlib.suppress(Exception):
             from core.obs.metrics import STAGE_LATENCY
+
             STAGE_LATENCY.labels(stage=name).observe(time.perf_counter() - start)
 
 
-def _trace_metadata(ctx: ObsContext) -> dict:
-    md: dict = {"service": "scholarlens"}
+def _trace_metadata(ctx: ObsContext) -> dict[str, Any]:
+    md: dict[str, Any] = {"service": "scholarlens"}
     if ctx.feature:
         md["feature"] = ctx.feature
     if ctx.user_id:

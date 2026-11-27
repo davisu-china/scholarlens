@@ -24,12 +24,17 @@ class EvalReport:
 
     def to_row(self) -> dict:
         return {
-            "suite": self.suite, "n": self.n, "answer_f1": self.answer_f1,
-            "citation_precision": self.citation_precision, "refusal_accuracy": self.refusal_accuracy,
+            "suite": self.suite,
+            "n": self.n,
+            "answer_f1": self.answer_f1,
+            "citation_precision": self.citation_precision,
+            "refusal_accuracy": self.refusal_accuracy,
         }
 
 
-async def run_suite(qa: QAService, examples: list[EvalExample], *, suite: str = "dev") -> EvalReport:
+async def run_suite(
+    qa: QAService, examples: list[EvalExample], *, suite: str = "dev"
+) -> EvalReport:
     f1s: list[float] = []
     cps: list[float] = []
     refusals: list[bool] = []
@@ -49,7 +54,9 @@ async def run_suite(qa: QAService, examples: list[EvalExample], *, suite: str = 
         f1s.append(f1)
         cps.append(cp)
         refusals.append(ref_ok)
-        per.append({"qid": ex.qid, "answer_f1": f1, "refused": did_refuse, "trust": result.answer.trust})
+        per.append(
+            {"qid": ex.qid, "answer_f1": f1, "refused": did_refuse, "trust": result.answer.trust}
+        )
 
     return EvalReport(
         suite=suite,

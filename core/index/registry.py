@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import builtins
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -21,8 +22,8 @@ class PaperMeta:
 @runtime_checkable
 class PaperRegistry(Protocol):
     async def add(self, meta: PaperMeta) -> None: ...
-    async def list(self, collection: str | None = None) -> list[PaperMeta]: ...
-    async def collections(self) -> list[tuple[str, int]]: ...
+    async def list(self, collection: str | None = None) -> builtins.list[PaperMeta]: ...
+    async def collections(self) -> builtins.list[tuple[str, int]]: ...
 
 
 class InMemoryPaperRegistry:
@@ -32,13 +33,13 @@ class InMemoryPaperRegistry:
     async def add(self, meta: PaperMeta) -> None:
         self._papers[meta.paper_id] = meta
 
-    async def list(self, collection: str | None = None) -> list[PaperMeta]:
+    async def list(self, collection: str | None = None) -> builtins.list[PaperMeta]:
         items = list(self._papers.values())
         if collection:
             items = [p for p in items if p.collection == collection]
         return sorted(items, key=lambda p: p.title)
 
-    async def collections(self) -> list[tuple[str, int]]:
+    async def collections(self) -> builtins.list[tuple[str, int]]:
         counts: dict[str, int] = {}
         for p in self._papers.values():
             counts[p.collection] = counts.get(p.collection, 0) + 1

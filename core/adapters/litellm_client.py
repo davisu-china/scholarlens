@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -42,8 +43,8 @@ class LiteLLMClient:
             return f"openai/{name}"
         return name
 
-    def _extra(self) -> dict:
-        extra: dict = {}
+    def _extra(self) -> dict[str, Any]:
+        extra: dict[str, Any] = {}
         if self._api_base:
             extra["api_base"] = self._api_base
         if self._api_key:
@@ -51,13 +52,16 @@ class LiteLLMClient:
         return extra
 
     @staticmethod
-    def _tokens(resp) -> tuple[int, int]:
+    def _tokens(resp: Any) -> tuple[int, int]:
         u = getattr(resp, "usage", None)
         if not u:
             return 0, 0
-        return (int(getattr(u, "prompt_tokens", 0) or 0), int(getattr(u, "completion_tokens", 0) or 0))
+        return (
+            int(getattr(u, "prompt_tokens", 0) or 0),
+            int(getattr(u, "completion_tokens", 0) or 0),
+        )
 
-    def _meter(self, model: str | None, resp) -> None:
+    def _meter(self, model: str | None, resp: Any) -> None:
         """把本次调用的 token 用量记入当前请求的累加器（按底层模型名计价）。"""
         u = getattr(resp, "usage", None)
         if not u:
@@ -68,18 +72,21 @@ class LiteLLMClient:
         usage.record(concrete, it, ot)
         try:
             from core.obs.metrics import record_llm
+
             record_llm(concrete, it, ot, pricing.cost_cny(concrete, it, ot))
         except Exception:
             pass
 
-    def _messages(self, prompt: str, system: str | None) -> list[dict]:
-        msgs = []
+    def _messages(self, prompt: str, system: str | None) -> list[dict[str, str]]:
+        msgs: list[dict[str, str]] = []
         if system:
             msgs.append({"role": "system", "content": system})
         msgs.append({"role": "user", "content": prompt})
         return msgs
 
-    async def complete(self, prompt: str, *, model: str | None = None, system: str | None = None) -> str:
+    async def complete(
+        self, prompt: str, *, model: str | None = None, system: str | None = None
+    ) -> str:
         import litellm
 
         concrete = model or self._default
@@ -114,7 +121,9 @@ class LiteLLMClient:
             if chunk.choices and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
 
-    async def structured[T: BaseModel](self, prompt: str, schema: type[T], *, model: str | None = None) -> T:
+    async def structured[T: BaseModel](
+        self, prompt: str, schema: type[T], *, model: str | None = None
+    ) -> T:
         """用 JSON schema 约束输出，解析为 Pydantic 模型。"""
         import litellm
 
@@ -123,7 +132,9 @@ class LiteLLMClient:
             f"{json.dumps(schema.model_json_schema(), ensure_ascii=False)}"
         )
         concrete = model or self._default
-        with obs.generation(f"{obs._context().feature or 'structured'}:json", concrete, instruction) as sink:
+        with obs.generation(
+            f"{obs._context().feature or 'structured'}:json", concrete, instruction
+        ) as sink:
             resp = await litellm.acompletion(
                 model=self._model(model),
                 messages=[{"role": "user", "content": instruction}],

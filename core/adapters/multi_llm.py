@@ -30,7 +30,9 @@ class MultiGatewayLLM:
             raise RuntimeError("模型目录为空：至少配置一个网关的 key（见 .env）")
         self._default_id = default_id or default_strong_id(self._catalog)
         self._clients: dict[str, LiteLLMClient] = {
-            mid: LiteLLMClient(default_model=spec.model, api_base=spec.api_base, api_key=spec.api_key)
+            mid: LiteLLMClient(
+                default_model=spec.model, api_base=spec.api_base, api_key=spec.api_key
+            )
             for mid, spec in self._catalog.items()
         }
 
@@ -41,7 +43,9 @@ class MultiGatewayLLM:
             raise ValueError(f"未知或不可用的模型 id：{mid}（可用：{sorted(self._clients)}）")
         return client
 
-    async def complete(self, prompt: str, *, model: str | None = None, system: str | None = None) -> str:
+    async def complete(
+        self, prompt: str, *, model: str | None = None, system: str | None = None
+    ) -> str:
         return await self._resolve(model).complete(prompt, system=system)
 
     def stream(
@@ -49,5 +53,7 @@ class MultiGatewayLLM:
     ) -> AsyncIterator[str]:
         return self._resolve(model).stream(prompt, system=system)
 
-    async def structured[T: BaseModel](self, prompt: str, schema: type[T], *, model: str | None = None) -> T:
+    async def structured[T: BaseModel](
+        self, prompt: str, schema: type[T], *, model: str | None = None
+    ) -> T:
         return await self._resolve(model).structured(prompt, schema)

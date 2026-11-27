@@ -39,7 +39,8 @@ def compute_coverage(
     """
     if not info_points:
         return CoverageReport(coverage=1.0, covered=[], missing=[])
-    covered, missing = [], []
+    covered: list[str] = []
+    missing: list[str] = []
     for point in info_points:
         (covered if is_covered(point, evidence_texts) else missing).append(point)
     return CoverageReport(

@@ -1,4 +1,5 @@
 """Neo4j 引用图真实读写（需 docker compose 起 Neo4j）。"""
+
 import pytest
 import pytest_asyncio
 
@@ -12,6 +13,7 @@ async def graph(require):
     g = Neo4jGraphStore()
     yield g
     import contextlib
+
     with contextlib.suppress(Exception):
         async with g._ensure().session() as s:
             await s.run("MATCH (p:Paper) WHERE p.id STARTS WITH 'it_' DETACH DELETE p")

@@ -9,7 +9,7 @@ class PlanItem(BaseModel):
     """研究计划里的一个子问题。"""
 
     text: str
-    rationale: str = ""        # 为什么需要这个子问题
+    rationale: str = ""  # 为什么需要这个子问题
 
 
 class ResearchPlan(BaseModel):

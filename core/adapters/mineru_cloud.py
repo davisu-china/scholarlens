@@ -23,6 +23,7 @@ import io
 import json
 import re
 import zipfile
+from typing import Any
 
 from core.config import settings
 from core.ingest.schema import BBox, Block, PaperIR, Reference
@@ -44,7 +45,7 @@ class MinerUError(RuntimeError):
 # --------------------------------------------------------------------------- #
 
 
-def _bbox(item: dict) -> list[BBox]:
+def _bbox(item: dict[str, Any]) -> list[BBox]:
     box = item.get("bbox")
     if not box or len(box) != 4:
         return []
@@ -72,7 +73,7 @@ def _reference(index: int, raw: str) -> Reference:
 
 
 def content_list_to_paper_ir(
-    content_list: list[dict], *, paper_id: str, source_hint: str | None = None
+    content_list: list[dict[str, Any]], *, paper_id: str, source_hint: str | None = None
 ) -> PaperIR:
     """把 MinerU 的 content_list 归一化为 PaperIR。
 
@@ -93,7 +94,9 @@ def content_list_to_paper_ir(
     seen_heading = False
     in_abstract = False
 
-    def add_block(kind: str, content: str, item: dict, caption: str | None = None) -> None:
+    def add_block(
+        kind: str, content: str, item: dict[str, Any], caption: str | None = None
+    ) -> None:
         if not content.strip():
             return
         blocks.append(
@@ -173,13 +176,14 @@ def content_list_to_paper_ir(
     )
 
 
-def extract_content_list(zip_bytes: bytes) -> list[dict]:
+def extract_content_list(zip_bytes: bytes) -> list[dict[str, Any]]:
     """从结果压缩包里取出 *_content_list.json。"""
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
         names = [n for n in z.namelist() if n.endswith("_content_list.json")]
         if not names:
             raise MinerUError("结果压缩包中没有 content_list.json")
-        return json.loads(z.read(names[0]))
+        data: list[dict[str, Any]] = json.loads(z.read(names[0]))
+        return data
 
 
 # --------------------------------------------------------------------------- #
@@ -196,7 +200,7 @@ class MinerUCloudParser:
         model_version: str | None = None,
         poll_interval: float = 3.0,
         timeout: float = 600.0,
-        transport=None,  # 测试时注入 httpx.MockTransport
+        transport: Any = None,  # 测试时注入 httpx.MockTransport
     ) -> None:
         self._token = token or settings.mineru_api_token
         self._base = (base_url or settings.mineru_api_base).rstrip("/")
@@ -211,14 +215,17 @@ class MinerUCloudParser:
         return {"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"}
 
     @staticmethod
-    def _unwrap(resp) -> dict:
+    def _unwrap(resp: Any) -> dict[str, Any]:
         resp.raise_for_status()
         body = resp.json()
         if body.get("code") != 0:
-            raise MinerUError(f"MinerU API 错误：{body.get('msg')} (trace_id={body.get('trace_id')})")
-        return body["data"]
+            raise MinerUError(
+                f"MinerU API 错误：{body.get('msg')} (trace_id={body.get('trace_id')})"
+            )
+        data: dict[str, Any] = body["data"]
+        return data
 
-    async def _submit_and_upload(self, client, pdf_bytes: bytes, name: str) -> str:
+    async def _submit_and_upload(self, client: Any, pdf_bytes: bytes, name: str) -> str:
         data = self._unwrap(
             await client.post(
                 f"{self._base}/api/v4/file-urls/batch",
@@ -229,9 +236,9 @@ class MinerUCloudParser:
         # 上传链接是预签名的：不能附带任何额外 header
         upload = await client.put(data["file_urls"][0], content=pdf_bytes)
         upload.raise_for_status()
-        return data["batch_id"]
+        return str(data["batch_id"])
 
-    async def _wait_for_zip_url(self, client, batch_id: str) -> str:
+    async def _wait_for_zip_url(self, client: Any, batch_id: str) -> str:
         waited = 0.0
         while waited < self._timeout:
             data = self._unwrap(
@@ -242,7 +249,7 @@ class MinerUCloudParser:
             result = data["extract_result"][0]
             state = result.get("state")
             if state == "done":
-                return result["full_zip_url"]
+                return str(result["full_zip_url"])
             if state == "failed":
                 raise MinerUError(f"解析失败：{result.get('err_msg')}")
             await asyncio.sleep(self._poll_interval)
@@ -253,7 +260,11 @@ class MinerUCloudParser:
         import httpx
 
         paper_id = hashlib.sha256(pdf_bytes).hexdigest()[:16]
-        name = source_hint if source_hint and source_hint.lower().endswith(".pdf") else f"{paper_id}.pdf"
+        name = (
+            source_hint
+            if source_hint and source_hint.lower().endswith(".pdf")
+            else f"{paper_id}.pdf"
+        )
         async with httpx.AsyncClient(
             timeout=120.0, follow_redirects=True, transport=self._transport
         ) as client:

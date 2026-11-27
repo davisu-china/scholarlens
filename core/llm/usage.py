@@ -32,7 +32,9 @@ class UsageAccumulator:
 
     @property
     def total_cost_cny(self) -> float:
-        return round(sum(cost_cny(e.model, e.input_tokens, e.output_tokens) for e in self.entries), 6)
+        return round(
+            sum(cost_cny(e.model, e.input_tokens, e.output_tokens) for e in self.entries), 6
+        )
 
 
 _current: contextvars.ContextVar[UsageAccumulator | None] = contextvars.ContextVar(

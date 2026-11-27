@@ -12,9 +12,15 @@ class Settings(BaseSettings):
     postgres_dsn: str = "postgresql+psycopg://scholarlens:scholarlens@localhost:5432/scholarlens"
     # 应用数据库（用户/订阅/用量/订单）。默认复用 postgres_dsn；测试可指向 sqlite+aiosqlite
     database_url: str = "postgresql+psycopg://scholarlens:scholarlens@localhost:5432/scholarlens"
-    use_db: bool = False      # True=用 Postgres 存储，False=内存（雏形/测试）
+    use_db: bool = False  # True=用 Postgres 存储，False=内存（雏形/测试）
     # 缓存
     cache_enabled: bool = False
+    # Contextual Chunking：入库时为每个 L2 段落生成上下文前缀
+    contextual_chunk: bool = True
+    contextual_concurrency: int = 5
+    contextual_timeout: float = 30.0
+    # 混合检索：每一路召回的超时（秒）。<=0 表示不限制。
+    retrieval_path_timeout: float = 15.0
     qdrant_url: str = "http://localhost:6333"
     neo4j_uri: str = "bolt://localhost:7687"
     neo4j_user: str = "neo4j"
@@ -25,9 +31,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     # --- LLM（经 LiteLLM；airouter 等 OpenAI 兼容网关填 base+key，官方 SDK 留空走环境变量）---
-    strong_model: str = "claude-opus-5-5"          # Planner / Writer / 引用校验判官
-    small_model: str = "claude-haiku-5-5"          # Reflector / query 改写 / 上下文前缀
-    llm_api_base: str | None = None                # 如 https://airouter.cloud/v1
+    strong_model: str = "claude-opus-5-5"  # Planner / Writer / 引用校验判官
+    small_model: str = "claude-haiku-5-5"  # Reflector / query 改写 / 上下文前缀
+    llm_api_base: str | None = None  # 如 https://airouter.cloud/v1
     llm_api_key: str | None = None
     # DeepSeek 官方直连（商业化时供用户选择的低价模型）
     deepseek_api_base: str = "https://api.deepseek.com/v1"

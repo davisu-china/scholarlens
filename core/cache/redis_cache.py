@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.config import settings
 
 
@@ -9,12 +11,12 @@ class RedisCache:
     def __init__(self, url: str | None = None, *, namespace: str = "sl") -> None:
         self._url = url or settings.redis_url
         self._ns = namespace
-        self._client = None
+        self._client: Any = None
 
     def _key(self, key: str) -> str:
         return f"{self._ns}:{key}"
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._client is None:
             import redis.asyncio as redis
 
@@ -22,7 +24,8 @@ class RedisCache:
         return self._client
 
     async def get(self, key: str) -> str | None:
-        return await self._ensure().get(self._key(key))
+        value = await self._ensure().get(self._key(key))
+        return None if value is None else str(value)
 
     async def set(self, key: str, value: str, *, ttl_seconds: int | None = None) -> None:
         await self._ensure().set(self._key(key), value, ex=ttl_seconds)

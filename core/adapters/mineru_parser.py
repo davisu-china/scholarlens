@@ -11,6 +11,7 @@ MinerU 把每页切成 block（title/text/equation/table/figure/caption），公
 from __future__ import annotations
 
 import hashlib
+from typing import Any
 
 from core.ingest.schema import BBox, Block, PaperIR, Reference
 
@@ -36,7 +37,7 @@ class MinerUParser:
             references=references,
         )
 
-    async def _run_mineru(self, pdf_bytes: bytes) -> dict:
+    async def _run_mineru(self, pdf_bytes: bytes) -> dict[str, Any]:
         """调用 MinerU 得到结构化中间产物。
 
         伪代码（真实 API 以 magic_pdf 版本为准）：
@@ -47,13 +48,16 @@ class MinerUParser:
         """
         raise NotImplementedError("接入 MinerU（magic_pdf）：返回 {'blocks': [...], 'meta': {...}}")
 
-    def _to_block(self, paper_id: str, idx: int, b: dict) -> Block:
+    def _to_block(self, paper_id: str, idx: int, b: dict[str, Any]) -> Block:
         """把 MinerU 的一个 block 映射到 PaperIR.Block。"""
         return Block(
             id=f"{paper_id}:b{idx}",
             type=b["type"],  # 已约定为 text/equation/table/figure/caption
             content=b["content"],  # 公式=LaTeX，表格=HTML，图=VLM 描述
-            bboxes=[BBox(page=bb["page"], x0=bb["x0"], y0=bb["y0"], x1=bb["x1"], y1=bb["y1"]) for bb in b["bboxes"]],
+            bboxes=[
+                BBox(page=bb["page"], x0=bb["x0"], y0=bb["y0"], x1=bb["x1"], y1=bb["y1"])
+                for bb in b["bboxes"]
+            ],
             section_path=b.get("section_path", []),
             caption=b.get("caption"),
         )

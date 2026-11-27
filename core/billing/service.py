@@ -10,7 +10,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import Any
 
 from core.billing.plans import Plan, Quota, get_plan
 from core.billing.ports import SubscriptionStore, UsageStore
@@ -29,7 +30,9 @@ class ModelNotAllowed(BillingError):
 
 class QuotaExceeded(BillingError):
     def __init__(self, action: str, window: str, limit: int) -> None:
-        super().__init__(f"已达{('当日' if window == 'day' else '当月')}配额上限（{action}: {limit}）")
+        super().__init__(
+            f"已达{('当日' if window == 'day' else '当月')}配额上限（{action}: {limit}）"
+        )
         self.action = action
         self.window = window
         self.limit = limit
@@ -69,7 +72,7 @@ class BillingService:
             raise ModelNotAllowed(model_id, plan)
 
     async def _status(self, user_id: str, plan: Plan, action: str) -> list[QuotaStatus]:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         quota: Quota = plan.quota_for(action)
         out: list[QuotaStatus] = []
         for window in ("day", "month"):
@@ -87,25 +90,37 @@ class BillingService:
                 raise QuotaExceeded(action, st.window, st.limit)
 
     async def record(
-        self, user_id: str, action: str, *, units: int = 1,
-        model_id: str | None = None, cost_cny: float = 0.0,
+        self,
+        user_id: str,
+        action: str,
+        *,
+        units: int = 1,
+        model_id: str | None = None,
+        cost_cny: float = 0.0,
     ) -> None:
-        await self._usage.record(
-            user_id, action, units=units, model_id=model_id, cost_cny=cost_cny
-        )
+        await self._usage.record(user_id, action, units=units, model_id=model_id, cost_cny=cost_cny)
 
-    async def overview(self, user_id: str) -> dict:
+    async def overview(self, user_id: str) -> dict[str, Any]:
         """账单/用量看板数据：套餐、各动作剩余额度、用量汇总。"""
         plan = await self.plan_for(user_id)
-        quotas: list[dict] = []
+        quotas: list[dict[str, Any]] = []
         for action in plan.quotas:
             for st in await self._status(user_id, plan, action):
-                quotas.append({
-                    "action": st.action, "window": st.window,
-                    "limit": st.limit, "used": st.used, "remaining": st.remaining,
-                })
+                quotas.append(
+                    {
+                        "action": st.action,
+                        "window": st.window,
+                        "limit": st.limit,
+                        "used": st.used,
+                        "remaining": st.remaining,
+                    }
+                )
         return {
-            "plan": {"id": plan.id, "name": plan.name, "price_cny_per_month": plan.price_cny_per_month},
+            "plan": {
+                "id": plan.id,
+                "name": plan.name,
+                "price_cny_per_month": plan.price_cny_per_month,
+            },
             "allowed_models": sorted(plan.allowed_models),
             "quotas": quotas,
             "usage": await self._usage.summary(user_id),

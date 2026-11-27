@@ -9,7 +9,10 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from collections.abc import AsyncIterator
+from typing import Any, Protocol, runtime_checkable
+
+from pydantic import BaseModel
 
 from core.domain import Chunk, Evidence, Query
 from core.ingest.schema import PaperIR, ResultRow
@@ -33,18 +36,26 @@ class Embedder(Protocol):
 class VectorStore(Protocol):
     """向量库（Qdrant）。payload filter 在召回阶段下推。"""
 
-    async def upsert(self, chunks: list[Chunk], vectors: list[tuple[list[float], dict[int, float]]]) -> None: ...
+    async def upsert(
+        self, chunks: list[Chunk], vectors: list[tuple[list[float], dict[int, float]]]
+    ) -> None: ...
 
-    async def search_dense(self, vec: list[float], filters: dict, limit: int) -> list[Evidence]: ...
+    async def search_dense(
+        self, vec: list[float], filters: dict[str, Any], limit: int
+    ) -> list[Evidence]: ...
 
-    async def search_sparse(self, vec: dict[int, float], filters: dict, limit: int) -> list[Evidence]: ...
+    async def search_sparse(
+        self, vec: dict[int, float], filters: dict[str, Any], limit: int
+    ) -> list[Evidence]: ...
 
 
 @runtime_checkable
 class Reranker(Protocol):
     """Cross-Encoder 精排（bge-reranker-v2-m3）。"""
 
-    async def rerank(self, query: str, candidates: list[Evidence], top_k: int) -> list[Evidence]: ...
+    async def rerank(
+        self, query: str, candidates: list[Evidence], top_k: int
+    ) -> list[Evidence]: ...
 
 
 @runtime_checkable
@@ -64,13 +75,19 @@ class GraphStore(Protocol):
 class LLMClient(Protocol):
     """LLM 网关（LiteLLM）。失败 fallback 由 adapter 内部处理。"""
 
-    async def complete(self, prompt: str, *, model: str | None = None, system: str | None = None) -> str: ...
+    async def complete(
+        self, prompt: str, *, model: str | None = None, system: str | None = None
+    ) -> str: ...
 
-    async def stream(self, prompt: str, *, model: str | None = None, system: str | None = None):
+    def stream(
+        self, prompt: str, *, model: str | None = None, system: str | None = None
+    ) -> AsyncIterator[str]:
         """异步产出 token。"""
         ...
 
-    async def structured[T](self, prompt: str, schema: type[T], *, model: str | None = None) -> T:
+    async def structured[T: BaseModel](
+        self, prompt: str, schema: type[T], *, model: str | None = None
+    ) -> T:
         """约束 JSON 输出并解析为 Pydantic 模型。"""
         ...
 
@@ -96,6 +113,8 @@ class TableStore(Protocol):
     """实验结果表格的结构化存储（Postgres）。"""
 
     async def insert_rows(self, rows: list[ResultRow]) -> None: ...
+
+    async def delete_by_paper(self, paper_id: str) -> None: ...
 
     async def query(self, q: Query) -> list[Evidence]:
         """数值类问题路由到这里做结构化查询。"""

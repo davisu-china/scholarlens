@@ -11,11 +11,12 @@ import math
 import re
 from collections import defaultdict
 from collections.abc import AsyncIterator
+from typing import Any
 
 from pydantic import BaseModel
 
 from core.domain import Chunk, Evidence, Query
-from core.ingest.schema import PaperIR, ResultRow
+from core.ingest.schema import PaperIR, Provenance, ResultRow
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _DIM = 64
@@ -54,11 +55,13 @@ def _sparse_dot(a: dict[int, float], b: dict[int, float]) -> float:
     return sum(w * large.get(k, 0.0) for k, w in small.items())
 
 
-def _match_filters(chunk: Chunk, filters: dict) -> bool:
-    """fake 只支持 paper_id / collection 两种过滤键，够测试用。"""
+def _match_filters(chunk: Chunk, filters: dict[str, Any]) -> bool:
+    """fake 支持 paper_id / paper_ids / collection 三类过滤键。"""
     if "paper_id" in filters and chunk.paper_id != filters["paper_id"]:
         return False
     if "paper_ids" in filters and chunk.paper_id not in filters["paper_ids"]:
+        return False
+    if "collection" in filters and chunk.collection != filters["collection"]:
         return False
     return True
 
@@ -90,7 +93,9 @@ class FakeVectorStore:
             id=cid, text=c.text, score=score, provenance=c.provenance, section_path=c.section_path
         )
 
-    async def search_dense(self, vec: list[float], filters: dict, limit: int) -> list[Evidence]:
+    async def search_dense(
+        self, vec: list[float], filters: dict[str, Any], limit: int
+    ) -> list[Evidence]:
         scored = [
             (cid, _cosine(vec, dv))
             for cid, dv in self._dense.items()
@@ -99,7 +104,9 @@ class FakeVectorStore:
         scored.sort(key=lambda kv: kv[1], reverse=True)
         return [self._to_evidence(cid, s) for cid, s in scored[:limit]]
 
-    async def search_sparse(self, vec: dict[int, float], filters: dict, limit: int) -> list[Evidence]:
+    async def search_sparse(
+        self, vec: dict[int, float], filters: dict[str, Any], limit: int
+    ) -> list[Evidence]:
         scored = [
             (cid, _sparse_dot(vec, sv))
             for cid, sv in self._sparse.items()
@@ -127,8 +134,8 @@ class FakeReranker:
 
 class FakeGraphStore:
     def __init__(self) -> None:
-        self._out: dict[str, set[str]] = defaultdict(set)   # 引用
-        self._in: dict[str, set[str]] = defaultdict(set)    # 被引
+        self._out: dict[str, set[str]] = defaultdict(set)  # 引用
+        self._in: dict[str, set[str]] = defaultdict(set)  # 被引
         self._papers: set[str] = set()
 
     async def add_paper(self, paper_id: str) -> None:
@@ -167,7 +174,9 @@ class FakeLLM:
         self._structured = list(structured_responses or [])
         self.calls: list[str] = []
 
-    async def complete(self, prompt: str, *, model: str | None = None, system: str | None = None) -> str:
+    async def complete(
+        self, prompt: str, *, model: str | None = None, system: str | None = None
+    ) -> str:
         self.calls.append(prompt)
         return self._responses.pop(0) if self._responses else ""
 
@@ -178,7 +187,9 @@ class FakeLLM:
         for tok in text.split(" "):
             yield tok + " "
 
-    async def structured[T: BaseModel](self, prompt: str, schema: type[T], *, model: str | None = None) -> T:
+    async def structured[T: BaseModel](
+        self, prompt: str, schema: type[T], *, model: str | None = None
+    ) -> T:
         self.calls.append(prompt)
         if not self._structured:
             # 没有预置时返回该 schema 的空实例（字段都有默认值的 schema 可构造）。
@@ -216,6 +227,9 @@ class FakeTableStore:
     async def insert_rows(self, rows: list[ResultRow]) -> None:
         self.rows.extend(rows)
 
+    async def delete_by_paper(self, paper_id: str) -> None:
+        self.rows = [r for r in self.rows if (r.source.paper_id if r.source else None) != paper_id]
+
     async def query(self, q: Query) -> list[Evidence]:
         hits = []
         q_tokens = set(_tokens(q.text))
@@ -248,7 +262,5 @@ class FakeBlobStore:
         return key in self._store
 
 
-def _null_provenance():
-    from core.ingest.schema import Provenance
-
+def _null_provenance() -> Provenance:
     return Provenance(paper_id="unknown", block_id="unknown")

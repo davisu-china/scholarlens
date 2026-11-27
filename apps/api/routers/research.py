@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
-
-import uuid
 
 from apps.api.deps import get_billing, get_container, get_graph_runner, get_user
 from core.billing.plans import ACTION_RESEARCH
@@ -47,10 +46,14 @@ async def research(
         obs.set_context(user_id=user, feature="research")
         with obs.span("research-request", req.question):
             filters = {} if req.collection is None else {"collection": req.collection}
-            result = await c.coordinator.run(req.question, approved_plan=req.approved_plan,
-                                             model=req.model, filters=filters)
+            result = await c.coordinator.run(
+                req.question, approved_plan=req.approved_plan, model=req.model, filters=filters
+            )
         for step in result.trace:
-            yield {"event": step.kind, "data": json.dumps({"detail": step.detail, **step.data}, ensure_ascii=False)}
+            yield {
+                "event": step.kind,
+                "data": json.dumps({"detail": step.detail, **step.data}, ensure_ascii=False),
+            }
         yield {
             "event": "answer",
             "data": json.dumps(
@@ -109,18 +112,30 @@ async def resume(
     runner=Depends(get_graph_runner),
 ) -> EventSourceResponse:
     """用户确认/编辑计划后从断点继续，SSE 推送过程与最终综述。"""
+
     async def gen():
         acc = usage.start()
         obs.set_context(user_id=user, feature="research")
         with obs.span("research-resume", req.thread_id):
             result = await runner.resume(req.thread_id, approved_plan=req.approved_plan)
         for step in result.trace:
-            yield {"event": step.kind, "data": json.dumps({"detail": step.detail, **step.data}, ensure_ascii=False)}
-        yield {"event": "answer", "data": json.dumps({
-            "answer": result.answer.answer, "trust": result.answer.trust,
-            "claims": [cl.model_dump() for cl in result.answer.claims], "coverage": result.coverage,
-            "evidence": {eid: ev.model_dump() for eid, ev in result.evidence.items()},
-        }, ensure_ascii=False)}
+            yield {
+                "event": step.kind,
+                "data": json.dumps({"detail": step.detail, **step.data}, ensure_ascii=False),
+            }
+        yield {
+            "event": "answer",
+            "data": json.dumps(
+                {
+                    "answer": result.answer.answer,
+                    "trust": result.answer.trust,
+                    "claims": [cl.model_dump() for cl in result.answer.claims],
+                    "coverage": result.coverage,
+                    "evidence": {eid: ev.model_dump() for eid, ev in result.evidence.items()},
+                },
+                ensure_ascii=False,
+            ),
+        }
         await billing.record(user, ACTION_RESEARCH, model_id=None, cost_cny=acc.total_cost_cny)
 
     return EventSourceResponse(gen())

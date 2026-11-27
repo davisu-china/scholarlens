@@ -23,7 +23,9 @@ def sign_payload(order_id: str, status: str, secret: str) -> str:
 
 
 class PaymentService:
-    def __init__(self, orders: OrderStore, subscriptions: SubscriptionStore, *, webhook_secret: str) -> None:
+    def __init__(
+        self, orders: OrderStore, subscriptions: SubscriptionStore, *, webhook_secret: str
+    ) -> None:
         self._orders = orders
         self._subs = subscriptions
         self._secret = webhook_secret

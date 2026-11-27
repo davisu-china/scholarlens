@@ -6,13 +6,21 @@
 from __future__ import annotations
 
 from sqlalchemy import (
-    Column, DateTime, Float, Integer, LargeBinary, MetaData, String, Table, text,
+    Column,
+    DateTime,
+    Float,
+    Integer,
+    LargeBinary,
+    MetaData,
+    String,
+    Table,
 )
 
 metadata = MetaData()
 
 users = Table(
-    "users", metadata,
+    "users",
+    metadata,
     Column("id", String(32), primary_key=True),
     Column("username", String(128), unique=True, nullable=False),
     Column("salt", LargeBinary, nullable=False),
@@ -20,13 +28,15 @@ users = Table(
 )
 
 subscriptions = Table(
-    "subscriptions", metadata,
+    "subscriptions",
+    metadata,
     Column("user_id", String(64), primary_key=True),
     Column("plan_id", String(32), nullable=False),
 )
 
 usage_events = Table(
-    "usage_events", metadata,
+    "usage_events",
+    metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("user_id", String(64), nullable=False, index=True),
     Column("action", String(32), nullable=False, index=True),
@@ -37,7 +47,8 @@ usage_events = Table(
 )
 
 orders = Table(
-    "orders", metadata,
+    "orders",
+    metadata,
     Column("id", String(32), primary_key=True),
     Column("user_id", String(64), nullable=False, index=True),
     Column("plan_id", String(32), nullable=False),

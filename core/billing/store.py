@@ -7,12 +7,13 @@ units, model_id, cost_cny, at) + 按时间窗聚合的查询即可，接口不�
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 @dataclass
@@ -40,16 +41,21 @@ class InMemoryUsageStore:
         self._events: dict[str, list[_Event]] = defaultdict(list)
 
     async def record(
-        self, user_id, action, *, units=1, model_id=None, cost_cny=0.0, at=None
+        self,
+        user_id: str,
+        action: str,
+        *,
+        units: int = 1,
+        model_id: str | None = None,
+        cost_cny: float = 0.0,
+        at: datetime | None = None,
     ) -> None:
         self._events[user_id].append(_Event(action, units, model_id, cost_cny, at or _now()))
 
     async def count_since(self, user_id: str, action: str, since: datetime) -> int:
-        return sum(
-            e.units for e in self._events[user_id] if e.action == action and e.at >= since
-        )
+        return sum(e.units for e in self._events[user_id] if e.action == action and e.at >= since)
 
-    async def summary(self, user_id: str) -> dict:
+    async def summary(self, user_id: str) -> dict[str, Any]:
         by_action: dict[str, int] = defaultdict(int)
         by_model: dict[str, int] = defaultdict(int)
         cost = 0.0
@@ -58,4 +64,8 @@ class InMemoryUsageStore:
             if e.model_id:
                 by_model[e.model_id] += e.units
             cost += e.cost_cny
-        return {"by_action": dict(by_action), "by_model": dict(by_model), "cost_cny": round(cost, 4)}
+        return {
+            "by_action": dict(by_action),
+            "by_model": dict(by_model),
+            "cost_cny": round(cost, 4),
+        }

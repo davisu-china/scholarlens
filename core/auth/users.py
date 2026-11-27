@@ -48,7 +48,9 @@ class InMemoryUserStore:
             raise DuplicateUser(f"用户名已存在：{username}")
         salt = os.urandom(16)
         uid = uuid.uuid4().hex[:12]
-        self._by_name[username] = User(id=uid, username=username, salt=salt, pw_hash=_hash(password, salt))
+        self._by_name[username] = User(
+            id=uid, username=username, salt=salt, pw_hash=_hash(password, salt)
+        )
         return uid
 
     async def authenticate(self, username: str, password: str) -> str:

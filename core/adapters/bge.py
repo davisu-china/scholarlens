@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.config import settings
 from core.domain import Evidence
 
@@ -16,9 +18,9 @@ class BGEM3Embedder:
     def __init__(self, model_name: str | None = None, *, use_fp16: bool = True) -> None:
         self._model_name = model_name or settings.embedding_model
         self._use_fp16 = use_fp16
-        self._model = None
+        self._model: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._model is None:
             from FlagEmbedding import BGEM3FlagModel
 
@@ -44,9 +46,9 @@ class BGEReranker:
     def __init__(self, model_name: str | None = None, *, use_fp16: bool = True) -> None:
         self._model_name = model_name or settings.reranker_model
         self._use_fp16 = use_fp16
-        self._model = None
+        self._model: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._model is None:
             from FlagEmbedding import FlagReranker
 

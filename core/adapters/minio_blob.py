@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+from typing import Any
 
 from core.config import settings
 
@@ -16,9 +17,9 @@ _BUCKET = "scholarlens"
 class MinioBlobStore:
     def __init__(self, bucket: str = _BUCKET) -> None:
         self._bucket = bucket
-        self._client = None
+        self._client: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._client is None:
             from minio import Minio
 
@@ -42,7 +43,7 @@ class MinioBlobStore:
         client = self._ensure()
         resp = await asyncio.to_thread(client.get_object, self._bucket, key)
         try:
-            return resp.read()
+            return bytes(resp.read())
         finally:
             resp.close()
             resp.release_conn()

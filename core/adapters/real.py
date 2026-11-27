@@ -14,18 +14,17 @@
 
 from __future__ import annotations
 
-from core.adapters.multi_llm import MultiGatewayLLM
-from core.llm.catalog import build_catalog, default_cheap_id, default_strong_id
 from core.adapters.mineru_cloud import MinerUCloudParser
 from core.adapters.mineru_parser import MinerUParser
+from core.adapters.multi_llm import MultiGatewayLLM
 from core.adapters.neo4j_graph import Neo4jGraphStore
 from core.adapters.postgres_tables import PostgresTableStore
 from core.adapters.qdrant_store import QdrantVectorStore
-from core.adapters.cached_embedder import CachedEmbedder
 from core.adapters.siliconflow import SiliconFlowEmbedder, SiliconFlowReranker
 from core.config import settings
 from core.container import Container, build_container
-from core.ports import LLMClient, NLIModel, Parser
+from core.llm.catalog import build_catalog, default_cheap_id, default_strong_id
+from core.ports import Embedder, LLMClient, NLIModel, Parser
 
 
 def build_real_container() -> Container:
@@ -63,7 +62,7 @@ def default_parser() -> Parser:
     return MinerUCloudParser() if settings.mineru_api_token else MinerUParser()
 
 
-def _embedder():
+def _embedder() -> Embedder:
     """向量化器；开启缓存时用 Redis 包一层，减少重复文本的 API 调用。"""
     base = SiliconFlowEmbedder()
     if settings.cache_enabled:

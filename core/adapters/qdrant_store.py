@@ -7,6 +7,8 @@ provenance，过滤在召回阶段下推到 Qdrant。
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.config import settings
 from core.domain import Chunk, Evidence
 from core.ingest.schema import Provenance
@@ -17,13 +19,15 @@ _SPARSE = "sparse"
 
 
 class QdrantVectorStore:
-    def __init__(self, url: str | None = None, *, collection: str = _COLLECTION, dense_dim: int = 1024) -> None:
+    def __init__(
+        self, url: str | None = None, *, collection: str = _COLLECTION, dense_dim: int = 1024
+    ) -> None:
         self._url = url or settings.qdrant_url
         self._collection = collection
         self._dense_dim = dense_dim
-        self._client = None
+        self._client: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._client is None:
             from qdrant_client import AsyncQdrantClient
 
@@ -39,7 +43,9 @@ class QdrantVectorStore:
             return
         await client.create_collection(
             collection_name=self._collection,
-            vectors_config={_DENSE: models.VectorParams(size=self._dense_dim, distance=models.Distance.COSINE)},
+            vectors_config={
+                _DENSE: models.VectorParams(size=self._dense_dim, distance=models.Distance.COSINE)
+            },
             sparse_vectors_config={_SPARSE: models.SparseVectorParams()},
         )
 
@@ -56,7 +62,9 @@ class QdrantVectorStore:
                     id=_uuid(chunk.id),
                     vector={
                         _DENSE: dvec,
-                        _SPARSE: models.SparseVector(indices=list(svec), values=list(svec.values())),
+                        _SPARSE: models.SparseVector(
+                            indices=list(svec), values=list(svec.values())
+                        ),
                     },
                     payload={
                         "chunk_id": chunk.id,
@@ -64,26 +72,38 @@ class QdrantVectorStore:
                         "level": int(chunk.level),
                         "text": chunk.text,
                         "section_path": chunk.section_path,
-                        "collection": chunk.provenance.paper_id,  # 可换为真实 collection 字段
+                        "collection": chunk.collection or "default",
                         "provenance": chunk.provenance.model_dump(),
                     },
                 )
             )
         await self._ensure().upsert(collection_name=self._collection, points=points)
 
-    def _filter(self, filters: dict):
+    def _filter(self, filters: dict[str, Any]) -> Any:
         from qdrant_client import models
 
-        conditions = []
+        conditions: list[Any] = []
         if "paper_id" in filters:
-            conditions.append(models.FieldCondition(key="paper_id", match=models.MatchValue(value=filters["paper_id"])))
+            conditions.append(
+                models.FieldCondition(
+                    key="paper_id", match=models.MatchValue(value=filters["paper_id"])
+                )
+            )
         if "paper_ids" in filters:
-            conditions.append(models.FieldCondition(key="paper_id", match=models.MatchAny(any=filters["paper_ids"])))
+            conditions.append(
+                models.FieldCondition(
+                    key="paper_id", match=models.MatchAny(any=filters["paper_ids"])
+                )
+            )
         if "collection" in filters:
-            conditions.append(models.FieldCondition(key="collection", match=models.MatchValue(value=filters["collection"])))
+            conditions.append(
+                models.FieldCondition(
+                    key="collection", match=models.MatchValue(value=filters["collection"])
+                )
+            )
         return models.Filter(must=conditions) if conditions else None
 
-    def _to_evidence(self, point) -> Evidence:
+    def _to_evidence(self, point: Any) -> Evidence:
         p = point.payload
         return Evidence(
             id=p["chunk_id"],
@@ -93,8 +113,9 @@ class QdrantVectorStore:
             section_path=p.get("section_path", []),
         )
 
-    async def search_dense(self, vec: list[float], filters: dict, limit: int) -> list[Evidence]:
-        from qdrant_client import models
+    async def search_dense(
+        self, vec: list[float], filters: dict[str, Any], limit: int
+    ) -> list[Evidence]:
 
         res = await self._ensure().query_points(
             collection_name=self._collection,
@@ -106,7 +127,9 @@ class QdrantVectorStore:
         )
         return [self._to_evidence(p) for p in res.points]
 
-    async def search_sparse(self, vec: dict[int, float], filters: dict, limit: int) -> list[Evidence]:
+    async def search_sparse(
+        self, vec: dict[int, float], filters: dict[str, Any], limit: int
+    ) -> list[Evidence]:
         from qdrant_client import models
 
         res = await self._ensure().query_points(

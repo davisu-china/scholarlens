@@ -1,7 +1,8 @@
 """套餐与用量计量：服务层逻辑 + API 层强制。"""
+
 import pytest
 
-from core.billing.plans import ACTION_QUERY, ACTION_RESEARCH, get_plan
+from core.billing.plans import ACTION_QUERY, ACTION_RESEARCH
 from core.billing.service import BillingService, ModelNotAllowed, QuotaExceeded
 from core.billing.store import InMemorySubscriptionStore, InMemoryUsageStore
 
@@ -70,11 +71,14 @@ async def test_overview_shape():
 
 # ---- API 层 ----
 
+
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient
+
     from apps.api.deps import get_billing
     from apps.api.main import app
+
     get_billing.cache_clear()
     return TestClient(app)
 
@@ -95,7 +99,9 @@ def test_api_locked_model_returns_403(client, auth):
 def test_api_upgrade_via_payment_then_opus_allowed(client, auth):
     h = auth(client, "u3")
     # 免费版先被拦
-    assert client.post("/query", json={"question": "x", "model": "opus"}, headers=h).status_code == 403
+    assert (
+        client.post("/query", json={"question": "x", "model": "opus"}, headers=h).status_code == 403
+    )
     # 下单 → 模拟支付成功（走 webhook 验签履约）
     order = client.post("/billing/checkout", json={"plan_id": "pro"}, headers=h).json()
     paid = client.post(f"/billing/simulate-payment/{order['order_id']}")

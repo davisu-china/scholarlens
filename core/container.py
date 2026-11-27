@@ -10,9 +10,10 @@ from dataclasses import dataclass
 
 from core.adapters import fakes
 from core.agent.coordinator import ResearchCoordinator
+from core.config import settings
 from core.index.indexer import Indexer
-from core.index.table_extractor import TableExtractor
 from core.index.registry import InMemoryPaperRegistry, PaperRegistry
+from core.index.table_extractor import TableExtractor
 from core.ports import (
     BlobStore,
     Embedder,
@@ -44,7 +45,7 @@ class Container:
     indexer: Indexer
     qa: QAService
     coordinator: ResearchCoordinator
-    parser: Parser | None = None   # PDF 解析器；未配置时 /ingest 无法解析
+    parser: Parser | None = None  # PDF 解析器；未配置时 /ingest 无法解析
     blob: BlobStore | None = None
     registry: PaperRegistry | None = None
 
@@ -61,8 +62,8 @@ def build_container(
     parser: Parser | None = None,
     blob: BlobStore | None = None,
     registry: PaperRegistry | None = None,
-    strong_model: str | None = None,   # 默认强模型 id（plan/write/qa）
-    small_model: str | None = None,    # 默认小模型 id（reflect/改写）
+    strong_model: str | None = None,  # 默认强模型 id（plan/write/qa）
+    small_model: str | None = None,  # 默认小模型 id（reflect/改写）
 ) -> Container:
     """任何未显式注入的 port 都用 fake 兜底。生产环境把真实 adapter 传进来即可。"""
     embedder = embedder or fakes.FakeEmbedder()
@@ -81,6 +82,7 @@ def build_container(
         reranker=reranker,
         table_store=table_store,
         graph_store=graph_store,
+        path_timeout=settings.retrieval_path_timeout,
     )
     verifier = CitationVerifier(nli, llm)
     indexer = Indexer(
@@ -90,11 +92,15 @@ def build_container(
         table_store=table_store,
         graph_store=graph_store,
         llm=llm,
+        context_model=small_model,
     )
     qa = QAService(llm=llm, retriever=retriever, verifier=verifier, model=strong_model)
     coordinator = ResearchCoordinator(
-        llm=llm, retriever=retriever, verifier=verifier,
-        strong_model=strong_model, small_model=small_model,
+        llm=llm,
+        retriever=retriever,
+        verifier=verifier,
+        strong_model=strong_model,
+        small_model=small_model,
     )
 
     return Container(

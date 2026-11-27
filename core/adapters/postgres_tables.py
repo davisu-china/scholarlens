@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.config import settings
 from core.domain import Evidence, Query
 from core.ingest.schema import Provenance, ResultRow
@@ -26,9 +28,9 @@ CREATE TABLE IF NOT EXISTS result_rows (
 class PostgresTableStore:
     def __init__(self, dsn: str | None = None) -> None:
         self._dsn = dsn or settings.postgres_dsn
-        self._engine = None
+        self._engine: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._engine is None:
             from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -54,12 +56,24 @@ class PostgresTableStore:
                 ),
                 [
                     {
-                        "method": r.method, "dataset": r.dataset, "metric": r.metric, "value": r.value,
+                        "method": r.method,
+                        "dataset": r.dataset,
+                        "metric": r.metric,
+                        "value": r.value,
                         "paper_id": r.source.paper_id if r.source else None,
                         "block_id": r.source.block_id if r.source else None,
                     }
                     for r in rows
                 ],
+            )
+
+    async def delete_by_paper(self, paper_id: str) -> None:
+        from sqlalchemy import text
+
+        async with self._ensure().begin() as conn:
+            await conn.execute(
+                text("DELETE FROM result_rows WHERE paper_id = :paper_id"),
+                {"paper_id": paper_id},
             )
 
     async def query(self, q: Query) -> list[Evidence]:
@@ -86,7 +100,9 @@ class PostgresTableStore:
                     id=f"table-{i}",
                     text=f"{r.method} on {r.dataset}: {r.metric}={r.value}",
                     score=1.0,
-                    provenance=Provenance(paper_id=r.paper_id or "unknown", block_id=r.block_id or "unknown"),
+                    provenance=Provenance(
+                        paper_id=r.paper_id or "unknown", block_id=r.block_id or "unknown"
+                    ),
                 )
             )
         return out

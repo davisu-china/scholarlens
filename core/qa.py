@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import Any
 
 from core.agent.coordinator import enumerate_evidence
 from core.domain import Evidence, Query, VerifiedAnswer
@@ -38,20 +39,24 @@ class QAService:
         self._min_evidence = min_evidence
         self._min_score = min_score
 
-    async def _retrieve(self, question: str, filters: dict) -> dict[str, Evidence]:
+    async def _retrieve(self, question: str, filters: dict[str, Any]) -> dict[str, Evidence]:
         intent = classify_rule(question)
         hits = await self._retriever.retrieve(Query(text=question, intent=intent, filters=filters))
         # 低于分数阈值的证据视为不相关（证据不足 → 拒答，不编造）
         hits = [h for h in hits if h.score > self._min_score]
         return {eid: ev for eid, ev in enumerate_evidence(hits)}
 
-    async def answer(self, question: str, *, filters: dict | None = None, model: str | None = None) -> QAResult:
+    async def answer(
+        self, question: str, *, filters: dict[str, Any] | None = None, model: str | None = None
+    ) -> QAResult:
         """非流式：一次性返回校验后的答案。"""
         evidence = await self._retrieve(question, filters or {})
         if len(evidence) < self._min_evidence:
             # 证据不足时拒答，不编造（PRD F2）
             return QAResult(
-                answer=VerifiedAnswer(answer="根据现有文献，没有找到足以回答该问题的证据。", trust=1.0),
+                answer=VerifiedAnswer(
+                    answer="根据现有文献，没有找到足以回答该问题的证据。", trust=1.0
+                ),
                 evidence={},
             )
         draft = await self._llm.complete(
@@ -62,7 +67,9 @@ class QAService:
         verified = await self._verifier.verify(draft, evidence)
         return QAResult(answer=verified, evidence=evidence)
 
-    async def stream(self, question: str, *, filters: dict | None = None, model: str | None = None) -> AsyncIterator[dict]:
+    async def stream(
+        self, question: str, *, filters: dict[str, Any] | None = None, model: str | None = None
+    ) -> AsyncIterator[dict[str, Any]]:
         """流式：先吐 token，最后吐一次校验结果。供 /query 的 SSE 使用。"""
         evidence = await self._retrieve(question, filters or {})
         if len(evidence) < self._min_evidence:

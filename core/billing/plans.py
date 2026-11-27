@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 # 计量的动作类型
-ACTION_QUERY = "query"           # 一次快速问答
-ACTION_RESEARCH = "research"     # 一次深度研究
+ACTION_QUERY = "query"  # 一次快速问答
+ACTION_RESEARCH = "research"  # 一次深度研究
 ACTION_INGEST_PAGES = "ingest_pages"  # 解析入库的页数
 
 ALL_MODELS = "*"
@@ -29,7 +29,7 @@ class Quota:
 class Plan:
     id: str
     name: str
-    allowed_models: frozenset[str]            # 具体模型 id，或 {"*"}
+    allowed_models: frozenset[str]  # 具体模型 id，或 {"*"}
     quotas: dict[str, Quota] = field(default_factory=dict)  # action -> Quota
     price_cny_per_month: float = 0.0
 
@@ -44,7 +44,7 @@ PLANS: dict[str, Plan] = {
     "free": Plan(
         id="free",
         name="免费版",
-        allowed_models=frozenset({"deepseek", "haiku"}),      # 只给便宜模型
+        allowed_models=frozenset({"deepseek", "haiku"}),  # 只给便宜模型
         quotas={
             ACTION_QUERY: Quota(per_day=20),
             ACTION_RESEARCH: Quota(per_day=2),
@@ -55,7 +55,7 @@ PLANS: dict[str, Plan] = {
     "pro": Plan(
         id="pro",
         name="专业版",
-        allowed_models=frozenset({ALL_MODELS}),                # 解锁全部，含 Opus
+        allowed_models=frozenset({ALL_MODELS}),  # 解锁全部，含 Opus
         quotas={
             ACTION_QUERY: Quota(per_day=500),
             ACTION_RESEARCH: Quota(per_day=50),
@@ -67,8 +67,8 @@ PLANS: dict[str, Plan] = {
         id="enterprise",
         name="企业版",
         allowed_models=frozenset({ALL_MODELS}),
-        quotas={},                                             # 不限量
-        price_cny_per_month=0.0,                               # 面议
+        quotas={},  # 不限量
+        price_cny_per_month=0.0,  # 面议
     ),
 }
 

@@ -1,4 +1,5 @@
 """模型目录与多网关路由（商业化多模型选择）。"""
+
 import pytest
 
 from core import ports
@@ -7,11 +8,14 @@ from core.llm.catalog import ModelSpec, build_catalog, default_cheap_id, default
 
 
 def _spec(sid, model, base="https://x/v1", key="k", tier="flagship"):
-    return ModelSpec(id=sid, label=sid, description="", tier=tier, model=model, api_base=base, api_key=key)
+    return ModelSpec(
+        id=sid, label=sid, description="", tier=tier, model=model, api_base=base, api_key=key
+    )
 
 
 def test_catalog_only_includes_configured(monkeypatch):
     from core.config import settings
+
     monkeypatch.setattr(settings, "llm_api_key", "k")
     monkeypatch.setattr(settings, "llm_api_base", "https://airouter/v1")
     monkeypatch.setattr(settings, "deepseek_api_key", None)
@@ -22,6 +26,7 @@ def test_catalog_only_includes_configured(monkeypatch):
 
 def test_catalog_includes_deepseek_when_keyed(monkeypatch):
     from core.config import settings
+
     monkeypatch.setattr(settings, "llm_api_key", "k")
     monkeypatch.setattr(settings, "deepseek_api_key", "dk")
     cat = build_catalog()
@@ -30,8 +35,11 @@ def test_catalog_includes_deepseek_when_keyed(monkeypatch):
 
 
 def test_default_ids():
-    cat = {"opus": _spec("opus", "m"), "haiku": _spec("haiku", "m", tier="cheap"),
-           "deepseek": _spec("deepseek", "m", base="https://api.deepseek.com/v1", tier="cheap")}
+    cat = {
+        "opus": _spec("opus", "m"),
+        "haiku": _spec("haiku", "m", tier="cheap"),
+        "deepseek": _spec("deepseek", "m", base="https://api.deepseek.com/v1", tier="cheap"),
+    }
     assert default_strong_id(cat) == "opus"
     assert default_cheap_id(cat) == "haiku"
 
@@ -39,7 +47,9 @@ def test_default_ids():
 def test_multi_gateway_routes_to_right_client():
     cat = {
         "opus": _spec("opus", "claude-opus-5-5", base="https://airouter/v1", key="ak"),
-        "deepseek": _spec("deepseek", "deepseek-chat", base="https://api.deepseek.com/v1", key="dk"),
+        "deepseek": _spec(
+            "deepseek", "deepseek-chat", base="https://api.deepseek.com/v1", key="dk"
+        ),
     }
     m = MultiGatewayLLM(cat, default_id="opus")
     # 每个 id 解析到用对应 base/key/model 配置的子客户端
@@ -64,7 +74,9 @@ def test_multi_gateway_empty_catalog_raises():
 
 
 def test_multi_gateway_satisfies_llm_port():
-    assert isinstance(MultiGatewayLLM({"opus": _spec("opus", "m")}, default_id="opus"), ports.LLMClient)
+    assert isinstance(
+        MultiGatewayLLM({"opus": _spec("opus", "m")}, default_id="opus"), ports.LLMClient
+    )
 
 
 async def test_per_request_model_flows_to_llm():
@@ -76,6 +88,7 @@ async def test_per_request_model_flows_to_llm():
         def __init__(self):
             super().__init__(responses=["ans [e0]."] * 5)
             self.models = []
+
         async def complete(self, prompt, *, model=None, system=None):
             self.models.append(model)
             return await super().complete(prompt, model=model, system=system)
@@ -85,8 +98,14 @@ async def test_per_request_model_flows_to_llm():
     # 让检索有证据
     from core.domain import Chunk, Granularity
     from core.ingest.schema import Provenance
-    chunk = Chunk(id="c1", paper_id="p", level=Granularity.CHUNK, text="position interpolation perplexity",
-                  provenance=Provenance(paper_id="p", block_id="c1"))
+
+    chunk = Chunk(
+        id="c1",
+        paper_id="p",
+        level=Granularity.CHUNK,
+        text="position interpolation perplexity",
+        provenance=Provenance(paper_id="p", block_id="c1"),
+    )
     vecs = await c.embedder.embed([chunk.text])
     await c.vector_store.upsert([chunk], vecs)
     await c.qa.answer("position interpolation perplexity", model="deepseek")

@@ -18,11 +18,11 @@ Tier = str  # "flagship" | "balanced" | "cheap"
 
 @dataclass(frozen=True)
 class ModelSpec:
-    id: str              # 对外选择标识，如 "opus" / "deepseek"
-    label: str           # 界面显示名
-    description: str     # 给用户的一句话说明
+    id: str  # 对外选择标识，如 "opus" / "deepseek"
+    label: str  # 界面显示名
+    description: str  # 给用户的一句话说明
     tier: Tier
-    model: str           # 底层模型名（传给网关）
+    model: str  # 底层模型名（传给网关）
     api_base: str | None
     api_key: str | None
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Price:
-    input_per_1k: float   # 输入 token 单价（元/千）
+    input_per_1k: float  # 输入 token 单价（元/千）
     output_per_1k: float  # 输出 token 单价（元/千）
 
 

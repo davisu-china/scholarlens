@@ -33,11 +33,11 @@ from fastapi import Header, HTTPException  # noqa: E402
 
 from core.auth.jwt import AuthError, decode_token  # noqa: E402
 from core.auth.users import InMemoryUserStore  # noqa: E402
-from core.billing.service import BillingService  # noqa: E402
-from core.billing.store import InMemorySubscriptionStore, InMemoryUsageStore  # noqa: E402
 from core.billing.orders import InMemoryOrderStore  # noqa: E402
 from core.billing.payment import PaymentService  # noqa: E402
-from core.config import settings  # noqa: E402
+from core.billing.service import BillingService  # noqa: E402
+from core.billing.store import InMemorySubscriptionStore, InMemoryUsageStore  # noqa: E402
+
 
 def _build_stores():
     """按 settings.use_db 选择存储后端：Postgres 或内存。"""
@@ -46,8 +46,18 @@ def _build_stores():
         from core.db.stores import SqlOrderStore, SqlSubscriptionStore, SqlUsageStore, SqlUserStore
 
         eng = get_engine()
-        return (SqlSubscriptionStore(eng), SqlUsageStore(eng), SqlUserStore(eng), SqlOrderStore(eng))
-    return (InMemorySubscriptionStore(), InMemoryUsageStore(), InMemoryUserStore(), InMemoryOrderStore())
+        return (
+            SqlSubscriptionStore(eng),
+            SqlUsageStore(eng),
+            SqlUserStore(eng),
+            SqlOrderStore(eng),
+        )
+    return (
+        InMemorySubscriptionStore(),
+        InMemoryUsageStore(),
+        InMemoryUserStore(),
+        InMemoryOrderStore(),
+    )
 
 
 _SUBS, _USAGE, _USERS, _ORDERS = _build_stores()

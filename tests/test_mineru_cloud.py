@@ -1,4 +1,5 @@
 """MinerU 云解析 adapter：映射逻辑用真实返回样本测，API 流程用 MockTransport 测。"""
+
 import io
 import json
 import zipfile
@@ -15,7 +16,9 @@ from core.adapters.mineru_cloud import (
     extract_content_list,
 )
 
-SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "mineru_content_list_sample.json").read_text("utf-8"))
+SAMPLE = json.loads(
+    (Path(__file__).parent / "fixtures" / "mineru_content_list_sample.json").read_text("utf-8")
+)
 
 
 @pytest.fixture
@@ -32,9 +35,9 @@ def test_title_authors_abstract_year(paper):
 
 def test_layout_noise_is_dropped(paper):
     texts = [b.content for b in paper.blocks]
-    assert not any(t.startswith("arXiv:") for t in texts)   # 页边栏
-    assert "1" not in texts                                   # 页码
-    assert "ABSTRACT" not in texts                            # 标题不作为正文块
+    assert not any(t.startswith("arXiv:") for t in texts)  # 页边栏
+    assert "1" not in texts  # 页码
+    assert "ABSTRACT" not in texts  # 标题不作为正文块
 
 
 def test_section_path_follows_numbering(paper):
@@ -71,6 +74,7 @@ def test_references_extracted(paper):
 
 # ---- API 流程 ----
 
+
 def _zip_with(content_list) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
@@ -86,16 +90,36 @@ def _transport(states, *, submit_code=0):
         url = str(req.url)
         if url.endswith("/api/v4/file-urls/batch"):
             assert req.headers["authorization"] == "Bearer tok"
-            return httpx.Response(200, json={"code": submit_code, "msg": "ok" if submit_code == 0 else "bad token",
-                                             "data": {"batch_id": "B1", "file_urls": ["https://upload.example/put"]}})
+            return httpx.Response(
+                200,
+                json={
+                    "code": submit_code,
+                    "msg": "ok" if submit_code == 0 else "bad token",
+                    "data": {"batch_id": "B1", "file_urls": ["https://upload.example/put"]},
+                },
+            )
         if url == "https://upload.example/put":
             calls["upload_headers"] = dict(req.headers)
             return httpx.Response(200)
         if url.endswith("/api/v4/extract-results/batch/B1"):
             state = states[min(calls["poll"], len(states) - 1)]
             calls["poll"] += 1
-            return httpx.Response(200, json={"code": 0, "msg": "ok", "data": {"extract_result": [
-                {"state": state, "full_zip_url": "https://cdn.example/r.zip", "err_msg": "boom"}]}})
+            return httpx.Response(
+                200,
+                json={
+                    "code": 0,
+                    "msg": "ok",
+                    "data": {
+                        "extract_result": [
+                            {
+                                "state": state,
+                                "full_zip_url": "https://cdn.example/r.zip",
+                                "err_msg": "boom",
+                            }
+                        ]
+                    },
+                },
+            )
         if url == "https://cdn.example/r.zip":
             return httpx.Response(200, content=_zip_with(SAMPLE))
         return httpx.Response(404)
@@ -129,6 +153,7 @@ async def test_parse_raises_on_api_error_code():
 
 async def test_missing_token_is_reported(monkeypatch):
     from core.adapters import mineru_cloud
+
     monkeypatch.setattr(mineru_cloud.settings, "mineru_api_token", None)
     with pytest.raises(MinerUError, match="SL_MINERU_API_TOKEN"):
         await MinerUCloudParser(transport=_transport(["done"])[0]).parse(b"x")

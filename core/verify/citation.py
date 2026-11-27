@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from typing import Any
 
 from core.domain import Claim, Evidence, VerifiedAnswer
 from core.obs import langfuse as obs
@@ -60,7 +62,9 @@ class CitationVerifier:
         self._llm = llm
         self._threshold = threshold
 
-    async def _score_claim(self, claim: Claim, evidence: dict[str, Evidence]) -> tuple[float, str | None]:
+    async def _score_claim(
+        self, claim: Claim, evidence: dict[str, Evidence]
+    ) -> tuple[float, str | None]:
         """返回 (最高蕴含概率, 最佳证据 id)。只在该句声明的 eid 范围内判定。"""
         cited = [e for e in claim.eids if e in evidence]
         if not cited:
@@ -74,7 +78,9 @@ class CitationVerifier:
         with obs.span("verify") as sink:
             return await self._verify(answer, evidence, sink)
 
-    async def _verify(self, answer, evidence, sink) -> VerifiedAnswer:
+    async def _verify(
+        self, answer: str, evidence: dict[str, Evidence], sink: Callable[..., Any]
+    ) -> VerifiedAnswer:
         claims = split_claims(answer)
         for claim in claims:
             prob, best = await self._score_claim(claim, evidence)
@@ -117,6 +123,6 @@ def _clean_rewrite(text: str) -> str:
     t = text.strip()
     for label in ("改写后：", "改写后:", "Rewritten:", "改写："):
         if t.startswith(label):
-            t = t[len(label):].strip()
+            t = t[len(label) :].strip()
     t = t.strip("*").strip()
     return t

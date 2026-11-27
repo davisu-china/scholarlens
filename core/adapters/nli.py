@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.config import settings
 
 
@@ -12,13 +14,13 @@ class DebertaNLI:
     def __init__(self, model_name: str | None = None, *, batch_size: int = 32) -> None:
         self._model_name = model_name or settings.nli_model
         self._batch_size = batch_size
-        self._pipe = None
-        self._entail_idx = None
+        self._pipe: Any = None
+        self._entail_idx: Any = None
 
-    def _ensure(self):
+    def _ensure(self) -> Any:
         if self._pipe is None:
-            from transformers import AutoModelForSequenceClassification, AutoTokenizer
             import torch
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
             self._tok = AutoTokenizer.from_pretrained(self._model_name)
             self._model = AutoModelForSequenceClassification.from_pretrained(self._model_name)
@@ -37,7 +39,9 @@ class DebertaNLI:
             batch = pairs[i : i + self._batch_size]
             premises = [p for p, _ in batch]
             hypotheses = [h for _, h in batch]
-            inputs = self._tok(premises, hypotheses, return_tensors="pt", padding=True, truncation=True)
+            inputs = self._tok(
+                premises, hypotheses, return_tensors="pt", padding=True, truncation=True
+            )
             with torch.no_grad():
                 logits = self._model(**inputs).logits
             p = torch.softmax(logits, dim=-1)[:, self._entail_idx]
