@@ -33,30 +33,60 @@ WRITE_PROMPT = """你是严谨的学术综述写作者。根据下面的证据�
 
 综述："""
 
-# ---- 快速问答（PRD F2）----
+# ---- 快速问答（PRD F2；第 8 天按方案 B5 改写）----
 
-QA_SYSTEM_PROMPT = """你是学术问答助手。只依据提供的证据回答，每个论断后用 [eid] 标注来源。
-证据不足以回答时，明确拒答，不要编造。"""
+# 统一拒答文案：阈值拒答直接返回它；模型判断证据完全无关时也只输出它。
+# 系统据此给出 refused 字段（is_refusal），评测不再靠判官读文字。
+REFUSAL_TEXT = "根据现有文献，没有找到足以回答该问题的证据。"
+
+QA_SYSTEM_PROMPT = f"""你是学术问答助手，回答只依据下面给出的证据。
+1. 回答语言与问题一致；术语、方法名、模型名、数据集名保留英文原文。
+2. 每句话末尾用 [eid] 标注来源（可多个，如 [e1][e3]）；用到表格或图时说明是哪张表或哪张图。
+3. 数值必须照抄证据里的数字、单位和取值条件（如「在 8192 长度下」），不要换算、四舍五入或推算。
+4. 证据只能回答问题的一部分时，回答这一部分，并明确指出哪些内容文献里没有。
+5. 证据与问题完全无关时，只输出这一句：{REFUSAL_TEXT}"""
 
 QA_PROMPT = """问题：{question}
 
 证据：
 {evidence}
 
+回答："""
+
+# 第 8 天之前的快速问答提示词，只给评测对照（e2e_eval 的旧配置）用
+QA_SYSTEM_PROMPT_V1 = """你是学术问答助手。只依据提供的证据回答，每个论断后用 [eid] 标注来源。
+证据不足以回答时，明确拒答，不要编造。"""
+QA_PROMPT_V1 = """问题：{question}
+
+证据：
+{evidence}
+
 回答（每句以 [eid] 标注来源）："""
+
+
+def is_refusal(answer: str) -> bool:
+    """回答是否是统一拒答（模型只输出了拒答文案）。"""
+    return answer.strip().startswith(REFUSAL_TEXT)
+
 
 # ---- Contextual Chunking（见 core/index/chunker.py，这里留模板出处索引）----
 
 # ---- 表格抽取（PRD 第 08 章）----
 
-TABLE_EXTRACT_PROMPT = """从下面的实验结果表格中抽取所有 (方法, 数据集, 指标, 数值) 四元组。
-方法名归一化（去掉括号里的超参，例如 "YaRN (s=16)" → "YaRN"）。
-只抽取表格中真实出现的数值。
+TABLE_EXTRACT_PROMPT = """从下面的实验结果表格里抽取数值行，每个数值单元格一行：
+- method：方法或模型名，去掉括号里的超参（"YaRN (s=16)" → "YaRN"）；
+- dataset：数据集或评测基准；表里没写时用题注里的数据集；
+- metric：指标（perplexity、accuracy、ROUGE-L 等）；
+- value：数值本身（去掉 %、±、括号里的标准差）；
+- conditions：这个数值依赖的其他设置，如评测长度、模型规模、训练步数、是否微调、
+  缩放倍数、shot 数，写成 [{{"key": "eval_length", "value": "8192"}}]；没有就留空。
+只抽取表格里真实出现的数值。表格如果不是实验结果（超参数表、提示词模板、数据统计表），
+返回空列表。
 
 表格标题：{caption}
 所在章节：{section}
-表格内容（HTML）：
-{html}"""
+表格（Markdown）：
+{table}"""
 
 
 def format_evidence(evidence: dict[str, Any]) -> str:

@@ -9,15 +9,25 @@
 - 引用校验：LLM 判官（nli_mode=llm）或本地 DeBERTa（nli_mode=deberta）
 - PDF 解析：MinerU 云 API（有 token）或本地 MinerU
 
-需要运行中的 Qdrant / Neo4j / Postgres / MinIO。
+需要运行中的 Qdrant / Neo4j / Postgres / S3 兼容对象存储（compose 里是 RustFS，服务名 minio）。
 """
 
 from __future__ import annotations
 
+import asyncio
+import sys
+
 from core.adapters.mineru_cloud import MinerUCloudParser
 from core.adapters.mineru_parser import MinerUParser
+from core.adapters.minio_blob import MinioBlobStore
 from core.adapters.multi_llm import MultiGatewayLLM
 from core.adapters.neo4j_graph import Neo4jGraphStore
+from core.adapters.postgres_docs import (
+    PostgresElementStore,
+    PostgresPaperRegistry,
+    PostgresParentStore,
+    PostgresReferenceStore,
+)
 from core.adapters.postgres_tables import PostgresTableStore
 from core.adapters.qdrant_store import QdrantVectorStore
 from core.adapters.siliconflow import SiliconFlowEmbedder, SiliconFlowReranker
@@ -31,7 +41,8 @@ def build_real_container() -> Container:
     catalog = build_catalog()
     strong_id = default_strong_id(catalog)
     cheap_id = default_cheap_id(catalog)
-    llm = MultiGatewayLLM(catalog, default_id=strong_id)
+    llm = MultiGatewayLLM(catalog, default_id=cheap_id)
+    reference_store = PostgresReferenceStore()
     return build_container(
         llm=llm,
         embedder=_embedder(),
@@ -41,9 +52,34 @@ def build_real_container() -> Container:
         graph_store=Neo4jGraphStore(),
         nli=default_nli(llm, cheap_id),
         parser=default_parser(),
+        blob=MinioBlobStore(),
+        registry=PostgresPaperRegistry(),
+        parent_store=PostgresParentStore(),
+        element_store=PostgresElementStore(),
+        reference_store=reference_store,
+        paper_aliases=_aliases(),
         strong_model=strong_id,
         small_model=cheap_id,
     )
+
+
+def _aliases() -> dict[str, list[str]]:
+    """论文简称 + 标题 + 卡片别名（问题理解、引用检索用）；连不上库时返回空，不影响启动。"""
+    from core.index.paper_card import clean_aliases
+
+    async def load() -> dict[str, list[str]]:
+        metas = await PostgresPaperRegistry().list(None)
+        return {
+            m.paper_id: list(dict.fromkeys([m.title, *clean_aliases(list(m.aliases))]))
+            for m in metas
+        }
+
+    try:
+        if sys.platform == "win32":
+            return asyncio.run(load(), loop_factory=asyncio.SelectorEventLoop)
+        return asyncio.run(load())
+    except Exception:  # noqa: BLE001 - 启动时库还没起，先空着
+        return {}
 
 
 def default_nli(llm: LLMClient, cheap_model_id: str) -> NLIModel:

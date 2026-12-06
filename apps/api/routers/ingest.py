@@ -1,4 +1,4 @@
-"""POST /ingest — 文献导入：解析 → 存原件 → 索引 → 登记。参见 PRD F1。"""
+"""POST /ingest — 文献导入：解析 → 存原件 → 索引（含参考文献、引用图、论文登记）。参见 PRD F1。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from apps.api.deps import get_billing, get_container, get_user
 from core.billing.plans import ACTION_INGEST_PAGES
 from core.billing.service import BillingService, QuotaExceeded
 from core.container import Container
-from core.index.registry import PaperMeta
 
 router = APIRouter()
 
@@ -36,7 +35,11 @@ async def upload(
     out: list[IngestResponse] = []
     for f in files:
         data = await f.read()
-        paper = await c.parser.parse(data, source_hint=f.filename)
+        if hasattr(c.parser, "parse_with_archive"):
+            # 云解析：同时拿到 MinerU 原始压缩包，存档供评测端生成解析报告（eval/parse_report）
+            paper, raw_zip = await c.parser.parse_with_archive(data, source_hint=f.filename)
+        else:
+            paper, raw_zip = await c.parser.parse(data, source_hint=f.filename), None
         pages = max((bb.page for b in paper.blocks for bb in b.bboxes), default=1)
         try:
             await billing.check_quota(user, ACTION_INGEST_PAGES, units=pages)
@@ -44,15 +47,9 @@ async def upload(
             raise HTTPException(429, str(e)) from e
         report = await c.indexer.index_paper(paper, collection=collection)
         await c.blob.put(f"pdf/{paper.paper_id}.pdf", data)  # 存原件供溯源阅读
-        await c.registry.add(
-            PaperMeta(
-                paper_id=paper.paper_id,
-                title=paper.title,
-                collection=collection,
-                n_chunks=report.n_chunks,
-                year=paper.year,
-            )
-        )
+        if raw_zip is not None:
+            await c.blob.put(f"raw/{paper.paper_id}/mineru.zip", raw_zip)
+        await c.blob.put(f"ir/{paper.paper_id}.json", paper.model_dump_json().encode())
         await billing.record(user, ACTION_INGEST_PAGES, units=pages)
         out.append(
             IngestResponse(

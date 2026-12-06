@@ -67,3 +67,22 @@ paper2.pdf
 eval/corpus/pdf/
 eval/corpus/raw/
 eval/reports/
+eval/corpus/ir/
+eval/corpus/chunks/
+# Eval data stays local: paper list, manifest, human review labels
+eval/corpus/papers.yaml
+eval/corpus/manifest.json
+eval/labels/
+# Planning docs (agent upgrade / RAG pipeline & eval / RAG MVP plan): kept local
+docs/agent_architecture_and_upgrade.md
+docs/agent_architecture_and_upgrade.html
+docs/rag_pipeline_and_evaluation.md
+docs/rag_pipeline_and_evaluation.html
+docs/rag_mvp_plan.md
+docs/rag_mvp_plan.html
+
+# 项目文档（每日计划、交接说明、方案等）只在本地更新，不进 git（用户 2026-12-01）
+# 例外：评测总结报告与业务改动说明给合作者看，进 git（用户 2026-12-06）
+eval/docs/*
+!eval/docs/RAG评测总结报告.html
+!eval/docs/RAG评测期间文件改动清单.html

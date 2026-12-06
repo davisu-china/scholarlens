@@ -1,8 +1,10 @@
 """真实 LLM adapter：经 LiteLLM 统一路由。
 
-支持两种接法：
+支持三种接法：
 - OpenAI 兼容网关（airouter / vLLM 等）：设 llm_api_base + llm_api_key，模型名自动加
   `openai/` 前缀走通用通道；
+- Anthropic 协议网关（Claude Code 的 ANTHROPIC_BASE_URL 那种）：llm_api_protocol=anthropic，
+  模型名加 `anthropic/` 前缀，LiteLLM 会请求 <base>/v1/messages；
 - 各家官方 SDK：留空 base，模型名用 LiteLLM 原生写法（claude-* / qwen-* / deepseek-*），
   key 走对应环境变量。
 
@@ -30,17 +32,19 @@ class LiteLLMClient:
         api_base: str | None = None,
         api_key: str | None = None,
         fallbacks: list[str] | None = None,
+        protocol: str | None = None,
     ) -> None:
         self._default = default_model or settings.strong_model
         self._api_base = api_base if api_base is not None else settings.llm_api_base
         self._api_key = api_key if api_key is not None else settings.llm_api_key
         self._fallbacks = fallbacks or []
+        self._protocol = protocol or settings.llm_api_protocol
 
     def _model(self, model: str | None) -> str:
         name = model or self._default
-        # 自定义 OpenAI 兼容网关：加 openai/ 前缀走通用通道（除非调用方已指定 provider）
+        # 自定义网关：按协议加 provider 前缀（除非调用方已指定 provider）
         if self._api_base and "/" not in name:
-            return f"openai/{name}"
+            return f"{'anthropic' if self._protocol == 'anthropic' else 'openai'}/{name}"
         return name
 
     def _extra(self) -> dict[str, Any]:
@@ -85,18 +89,36 @@ class LiteLLMClient:
         return msgs
 
     async def complete(
-        self, prompt: str, *, model: str | None = None, system: str | None = None
+        self,
+        prompt: str,
+        *,
+        model: str | None = None,
+        system: str | None = None,
+        temperature: float | None = None,
     ) -> str:
         import litellm
 
         concrete = model or self._default
+        extra = self._extra()
+        if temperature is not None:
+            extra["temperature"] = temperature
         with obs.generation(obs._context().feature or "complete", concrete, prompt) as sink:
-            resp = await litellm.acompletion(
-                model=self._model(model),
-                messages=self._messages(prompt, system),
-                fallbacks=self._fallbacks or None,
-                **self._extra(),
-            )
+            try:
+                resp = await litellm.acompletion(
+                    model=self._model(model),
+                    messages=self._messages(prompt, system),
+                    fallbacks=self._fallbacks or None,
+                    **extra,
+                )
+            except litellm.exceptions.UnsupportedParamsError:
+                # 有的模型（如 Opus 5.5）只接受 temperature=1：去掉参数重试，其余不变
+                extra.pop("temperature", None)
+                resp = await litellm.acompletion(
+                    model=self._model(model),
+                    messages=self._messages(prompt, system),
+                    fallbacks=self._fallbacks or None,
+                    **extra,
+                )
             self._meter(model, resp)
             content = resp.choices[0].message.content or ""
             pt, ct = self._tokens(resp)

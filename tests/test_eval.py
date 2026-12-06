@@ -2,9 +2,9 @@ import pytest_asyncio
 
 from core.adapters.fakes import FakeLLM
 from core.container import build_container
-from eval import metrics
-from eval.dataset import EvalExample
-from eval.runner import run_suite
+from eval.common import metrics
+from eval.common.dataset import EvalExample
+from eval.legacy.runner import run_suite
 
 
 def test_recall_at_k():
@@ -35,6 +35,8 @@ async def qa(paper):
     c = build_container()
     await c.indexer.index_paper(paper)
     c.qa._llm = FakeLLM(responses=["YaRN reaches lower perplexity at 128K [e0]."] * 10)
+    # 这个用例测 run_suite 的指标计算：用旧检索（召回为空即拒答），不涉及第 8 天阈值
+    c.qa._pipeline = None
     c.verifier._llm = c.qa._llm
     return c.qa
 
